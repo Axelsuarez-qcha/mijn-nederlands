@@ -1,0 +1,116 @@
+(()=>{
+'use strict';
+const host=document.getElementById('driveBackup');
+if(!host)return;
+const PREFIX='mijn_nederlands_',CONFIG='drive_backup_client_id',FOLDER='drive_backup_folder_id',STAMP='drive_backup_last_success',SIGN='drive_backup_last_signature';
+const SCOPE='https://www.googleapis.com/auth/drive.file',ROOT='https://www.googleapis.com/drive/v3/files';
+let token='',expiration=0,connecting=false,uploading=false,queued=false,lastCheck=0,runAfter=0,sessionFailed=false;
+const $=id=>document.getElementById(id);
+host.innerHTML='<h3>☁️ Respaldo en Google Drive</h3><p class="mini muted">Después de conectar tu cuenta, Mijn Nederlands guardará una copia completa cuando haya cambios y la app esté abierta. Las copias anteriores no se eliminan. La conexión puede requerir renovarse al volver a abrir la app.</p><label for="driveClientId">Google OAuth Client ID (configuración de una sola vez)</label><input id="driveClientId" type="text" autocomplete="off" placeholder="xxxxx.apps.googleusercontent.com" style="width:100%;margin:7px 0"><div class="actions"><button id="driveSaveClient" type="button" class="btn secondary">Guardar configuración</button><button id="driveConnect" type="button" class="btn">Conectar Google Drive</button><button id="driveSync" type="button" class="btn secondary" disabled>Guardar copia ahora</button></div><p class="mini muted">Usamos permisos <code>drive.file</code> (solo archivos creados por esta aplicación). Para evitar pedir acceso a todo Drive, se creará una carpeta nueva <strong>Backup Mijn Nederlands (App)</strong>. Podrás moverla luego desde Drive si querés. No se guarda ningún token de acceso en el navegador.</p><p id="driveState" class="mini muted" role="status" aria-live="polite">Google Drive todavía no está conectado.</p><p id="driveLast" class="mini muted"></p>';
+const state=$('driveState');
+$('driveClientId').value=localStorage.getItem(CONFIG)||'';
+function update(){
+ const signed=!!token&&Date.now()<expiration-60000;
+ $('driveSync').disabled=!signed||uploading;
+ $('driveConnect').textContent=signed?'Reconectar Google Drive':'Conectar Google Drive';
+ const last=Number(localStorage.getItem(STAMP)||0);
+ $('driveLast').textContent=last?'Último respaldo enviado: '+new Date(last).toLocaleString('es-AR'):'Todavía no hay una copia enviada por la aplicación.';
+}
+function readAll(){
+ const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(PREFIX))data[k]=localStorage.getItem(k)}
+ return data;
+}
+function makeBackup(){
+ const data=readAll();
+ return {format:'mijn-nederlands-full-backup',version:1,exportedAt:new Date().toISOString(),data};
+}
+function signature(data){
+ // A stable value for the current browser session. Avoid processing unchanged data.
+ const keys=Object.keys(data).sort();
+ let hash=2166136261;
+ for(const k of keys){const str=k+'\u0000'+data[k];for(let i=0;i<str.length;i++){hash^=str.charCodeAt(i);hash=Math.imul(hash,16777619)}}
+ return String(hash>>>0)+':'+keys.length+':'+keys.reduce((sum,k)=>sum+data[k].length,0);
+}
+function requireToken(){if(!token||Date.now()>=expiration-60000)throw Error('La autorización de Google caducó. Tocá «Conectar Google Drive» nuevamente.')}
+async function api(url,options={}){
+ requireToken();
+ const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+token,...options.headers}});
+ const raw=await response.text();
+ let body={};try{body=raw?JSON.parse(raw):{}}catch{body={message:raw.slice(0,200)}}
+ if(!response.ok){if(response.status===401){token='';expiration=0;update()}throw Error(body.error?.message||body.message||'Google Drive HTTP '+response.status)}
+ return body;
+}
+async function folder(){
+ let id=localStorage.getItem(FOLDER);
+ if(id){try{await api(ROOT+'/'+encodeURIComponent(id)+'?fields=id,trashed');return id}catch{localStorage.removeItem(FOLDER)}}
+ const q=encodeURIComponent("name = 'Backup Mijn Nederlands (App)' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+ const found=await api(ROOT+'?q='+q+'&fields=files(id,name),nextPageToken&pageSize=100');
+ id=found.files?.[0]?.id;
+ if(!id){const created=await api(ROOT+'?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Backup Mijn Nederlands (App)',mimeType:'application/vnd.google-apps.folder'})});id=created.id}
+ if(!id)throw Error('No se pudo identificar la carpeta de respaldo.');
+ localStorage.setItem(FOLDER,id);return id;
+}
+async function upload(force=false){
+ if(uploading)return;
+ if(!token||Date.now()>=expiration-60000){state.textContent='Conectá nuevamente tu cuenta para continuar con los respaldos.';update();return}
+ const data=readAll(),sig=signature(data);
+ if(!force&&sig===localStorage.getItem(SIGN))return;
+ if(!data.mijn_nederlands_v1){state.textContent='No hay un historial válido para respaldar.';return}
+ try{
+  const c=JSON.parse(data.mijn_nederlands_v1);
+  if(!Array.isArray(c.entries)||!c.settings||!Array.isArray(c.islands))throw Error('Estructura principal inválida: no voy a subir una copia vacía o corrupta.');
+ }catch(e){state.textContent='Respaldo detenido para proteger tus datos: '+e.message;return}
+ uploading=true;update();state.textContent='Guardando una copia completa en Google Drive…';
+ try{
+  const folderId=await folder();
+  const payload=makeBackup(),now=new Date(),date=now.toISOString().replace(/[:.]/g,'-');
+  const metadata={name:'mijn-nederlands-backup-'+date+'.json',mimeType:'application/json',parents:[folderId],description:'Copia completa de Mijn Nederlands creada con permiso drive.file'};
+  const boundary='mnbackup'+Date.now();
+  const bytes=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(payload),'\r\n--'+boundary+'--\r\n'],{type:'multipart/related; boundary='+boundary});
+  const result=await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:bytes});
+  if(!result.id)throw Error('Google no confirmó el archivo subido.');
+  localStorage.setItem(STAMP,String(Date.now()));
+  localStorage.setItem(SIGN,sig);
+  state.textContent='Copia subida correctamente: '+result.name;
+  sessionFailed=false;
+ }catch(e){sessionFailed=true;state.textContent='No se pudo enviar el respaldo: '+e.message}
+ finally{uploading=false;update()}
+}
+function loadGIS(){return new Promise((resolve,reject)=>{
+ if(window.google?.accounts?.oauth2){resolve();return}
+ const existing=document.getElementById('mnGoogleIdentityScript');
+ if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(Error('No se pudo cargar Google Identity Services')),{once:true});return}
+ const script=document.createElement('script');script.id='mnGoogleIdentityScript';script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar Google Identity Services'));document.head.appendChild(script)
+})}
+$('driveSaveClient').onclick=()=>{
+ const id=$('driveClientId').value.trim();
+ if(!/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(id)){state.textContent='Pegá un OAuth Client ID válido de Google Cloud.';return}
+ if(id!==localStorage.getItem(CONFIG)){token='';expiration=0;localStorage.removeItem(FOLDER);localStorage.removeItem(SIGN)}
+ localStorage.setItem(CONFIG,id);state.textContent='Configuración guardada. Ahora podés conectar tu cuenta.';update()
+};
+$('driveConnect').onclick=async()=>{
+ if(connecting)return;
+ const clientId=$('driveClientId').value.trim()||localStorage.getItem(CONFIG)||'';
+ if(!clientId){state.textContent='Primero configurá tu OAuth Client ID.';return}
+ if(clientId!==localStorage.getItem(CONFIG)){$('driveSaveClient').click();if(clientId!==localStorage.getItem(CONFIG))return}
+ connecting=true;state.textContent='Abriendo autorización de Google…';
+ try{
+  await loadGIS();
+  const client=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:SCOPE,callback:res=>{
+    connecting=false;
+    if(res.error||!res.access_token){state.textContent='Google no autorizó la conexión: '+(res.error||'sin token');return}
+    token=res.access_token;expiration=Date.now()+(Number(res.expires_in)||3600)*1000;
+    state.textContent='Google Drive conectado. Preparando primera copia…';update();upload(false)
+  },error_callback:err=>{connecting=false;state.textContent='No se completó el inicio de sesión: '+(err.type||'error de Google')}});
+  client.requestAccessToken({prompt:'consent'});
+ }catch(e){connecting=false;state.textContent='No se pudo conectar: '+e.message}
+};
+$('driveSync').onclick=()=>upload(true);
+window.addEventListener('focus',()=>{if(token&&Date.now()<expiration-60000&&Date.now()-lastCheck>120000){lastCheck=Date.now();upload(false)}});
+setInterval(()=>{
+ if(!token||Date.now()>=expiration-60000||uploading)return;
+ if(Date.now()-runAfter<180000)return;
+ runAfter=Date.now();upload(false)
+},30000);
+update();
+})();
