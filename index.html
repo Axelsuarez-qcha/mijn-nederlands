@@ -96,8 +96,21 @@ window.updateLiveRecord=(id,feedback,proposal)=>{const entry=state.entries.find(
 
 const defaultIslands=[{id:'i001',name:'001 · Presentación personal',description:'Origen, ciudad, trabajo y hobbies',level:0},{id:'i002',name:'002 · Llamadas telefónicas',description:'Citas, datos personales y pedir que repitan',level:0},{id:'i003',name:'003 · Gimnasio',description:'Máquinas, turnos, sets y pedir ayuda',level:0}];
 const defaults=()=>({version:2,settings:{start:'2026-11-30',weeklyGoal:130,lessonMins:30,reviewMins:7},islands:structuredClone(defaultIslands),entries:[]});
-function load(){try{const p=JSON.parse(localStorage.getItem(KEY));if(!p||!Array.isArray(p.entries)||!Array.isArray(p.islands)||!p.settings)return defaults();return p}catch(e){return defaults()}}
-let state=load();const $=id=>document.getElementById(id);
+function load(){
+ const valid=p=>p&&Array.isArray(p.entries)&&Array.isArray(p.islands)&&p.settings;
+ const raw=localStorage.getItem(KEY);
+ if(raw){try{const p=JSON.parse(raw);if(valid(p))return p}catch{}}
+ const backup=localStorage.getItem('mijn_nederlands_last_good_core_v1');
+ if(backup){try{const p=JSON.parse(backup);if(valid(p)){window.mijnRecoveredCore=true;return p}}catch{}}
+ if(raw)window.mijnNeedsRecovery=true;
+ return defaults();
+}
+let state=load();const $=id=>document.getElementById(id);if(window.mijnRecoveredCore||window.mijnNeedsRecovery){
+ window.addEventListener('load',()=>{
+  const text=window.mijnRecoveredCore?'Se recuperó una copia anterior del historial. Exportá una copia completa desde Ajustes.':'No se pudo leer el historial actual. Evitá registrar más datos hasta restaurar una copia desde Ajustes.';
+  const node=document.getElementById('safetyStatus');if(node)node.textContent=text;
+ });
+}
 const isValidCore=raw=>{try{const p=JSON.parse(raw);return !!p&&Array.isArray(p.entries)&&Array.isArray(p.islands)&&!!p.settings}catch{return false}};
 const save=()=>{
  const next=JSON.stringify(state),prior=localStorage.getItem(KEY);
