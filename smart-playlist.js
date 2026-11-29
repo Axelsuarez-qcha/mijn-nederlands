@@ -11,6 +11,35 @@ const style=document.createElement('style');style.textContent='.playlist-box{bor
 const root=document.createElement('div');root.className='playlist-box';
 root.innerHTML='<h3>🎧 Sesión de audio continua</h3><p>Elegí varias islas o usá la lista inteligente. Reproduce una tras otra y registra los minutos cuando termina cada isla.</p><div class="playlist-opts"><label>Modalidad<select id="playlistMode"><option value="smart">Recomendada para mí</option><option value="manual">Elegir islas</option></select></label><label>Duración objetivo<select id="playlistGoal"><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option></select></label></div><div id="playlistChoices"></div><div class="playlist-buttons"><button id="playlistPreview" type="button">Preparar lista</button><button id="playlistStart" type="button" class="primary">▶ Reproducir sesión</button><button id="playlistNext" type="button">Siguiente</button><button id="playlistStop" type="button">Detener</button></div><div id="playlistStatus" class="playlist-status" role="status"></div><div id="playlistQueue" class="playlist-queue"></div><p>La recomendación tiene en cuenta repeticiones terminadas, última escucha y frases para practicar. Para ir en bici, prepará la lista antes de salir y mantené el celular guardado.</p>';
 pane.before(root);
+const bike=document.createElement('section');
+bike.className='playlist-box';
+bike.innerHTML='<h3>🚲 Modo bici · Audio sin cortes</h3><p>Un solo MP3 largo, sin saltos entre archivos: ideal para escuchar con el teléfono bloqueado. Incluye las tres islas repetidas en secuencia fija. Las listas personalizadas de abajo todavía pueden detenerse en Android.</p><div class="playlist-opts"><label>Duración aproximada<select id="bikeGoal"><option value="15">15 minutos</option><option value="30">30 minutos</option></select></label></div><audio id="bikePlayer" controls preload="metadata" style="display:block;width:100%;margin:12px 0"></audio><div id="bikeStatus" class="playlist-status" role="status">Elegí una duración y reproducí.</div><p>Al terminar el audio completo, se agregan los minutos reales al historial. Si pausás antes, todavía no se registran.</p>';
+root.before(bike);
+const bikePlayer=document.getElementById('bikePlayer'),bikeGoal=document.getElementById('bikeGoal'),bikeStatus=document.getElementById('bikeStatus');
+function updateBike(){
+ const minutes=bikeGoal.value;
+ bikePlayer.pause();bikePlayer.src='./audio/bici-'+minutes+'min.mp3';bikePlayer.load();
+ bikeStatus.textContent='Audio continuo de alrededor de '+minutes+' minutos, con las tres islas repetidas.';
+}
+bikeGoal.onchange=updateBike;
+bikePlayer.addEventListener('ended',()=>{
+ const secs=Number(bikePlayer.duration);
+ if(Number.isFinite(secs)&&secs>0&&typeof window.recordIslandPlayback==='function'){
+  const ok=window.recordIslandPlayback('bike',secs);
+  if(ok)bikeStatus.textContent='¡Sesión terminada! '+(Math.round(secs/6)/10)+' minutos registrados.';
+ }
+});
+bikePlayer.addEventListener('error',()=>{
+ if(!bikePlayer.currentSrc)return;
+ bikeStatus.textContent='Este audio largo todavía no está disponible. Estamos preparándolo en GitHub.';
+});
+bikePlayer.addEventListener('play',()=>{
+ if(running)stop();
+ bikeStatus.textContent='Reproduciendo audio continuo. Podés bloquear la pantalla.';
+});
+document.getElementById('playlistStart').addEventListener('click',()=>bikePlayer.pause());
+updateBike();
+
 let queue=[],running=false,index=0,playedSeconds=0,token=0,transition=false,selected=new Set(prefs.selected);
 $('playlistMode').value=prefs.mode;
 $('playlistGoal').value=String(prefs.goal);
