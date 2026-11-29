@@ -41,10 +41,17 @@
 </section>
 <section id="registrar" hidden><h2 class="sec-title">Registrar una práctica</h2><div class="panel"><p class="muted">No necesitás registrar todo: anotá cuánto practicaste, qué aprendiste y dónde te trabaste.</p><div class="stopwatch"><p>Temporizador opcional</p><div class="clock" id="timerDisplay">00:00</div><div class="actions"><button class="btn" id="timerButton" type="button">Iniciar</button><button class="btn secondary" id="timerReset" type="button">Reiniciar</button><button class="btn secondary" id="timerApply" type="button">Usar minutos</button></div></div>
 <form id="practiceForm"><div class="formgrid"><div class="field"><label for="practiceDate">Fecha</label><input id="practiceDate" type="date" required></div><div class="field"><label for="duration">Minutos reales</label><input id="duration" type="number" min="1" max="300" value="30" required></div><div class="field"><label for="kind">Tipo de práctica</label><select id="kind"><option value="Clase guiada">Clase guiada</option><option value="Audio / repetición">Audio / repetición</option><option value="Conversación real">Conversación real</option><option value="Gramática">Gramática</option><option value="Repaso breve">Repaso breve</option><option value="Otro">Otro</option></select></div><div class="field"><label for="topic">Tema / isla</label><select id="topic"></select></div><div class="field"><label for="confidence">Confianza al hablar (1–5)</label><select id="confidence"><option value="1">1 · Me costó mucho</option><option value="2">2 · Con ayuda</option><option value="3" selected>3 · Más o menos</option><option value="4">4 · Bastante bien</option><option value="5">5 · Con soltura</option></select></div><div class="field"><label for="newPhrases">Frases nuevas practicadas</label><input id="newPhrases" type="number" min="0" max="100" value="0"></div><div class="field full"><label for="learned">¿Qué aprendiste o practicaste?</label><textarea id="learned" placeholder="Ej.: pedir que repitan más lento; ordenar palabras con omdat..."></textarea></div><div class="field full"><label for="mistakes">¿Qué error o duda querés repasar?</label><textarea id="mistakes" placeholder="Ej.: orden del verbo, de/het, pasado, pronunciación..."></textarea></div></div><div class="actions"><button class="btn" type="submit">Guardar práctica</button></div></form></div></section>
-<section id="islas" hidden><h2 class="sec-title">Mis Language Islands</h2><p class="muted mini">Elegí varias islas o dejá que la app recomiende cuáles repasar según tu progreso.</p><div id="islandList" hidden></div></section>
+<section id="islas" hidden><h2 class="sec-title">Mis Language Islands</h2><p class="muted mini">Elegí varias islas o dejá que la app recomiende cuáles repasar según tu progreso.</p><div class="panel" id="bikeMode" style="margin:15px 0 20px">
+<h3>🚲 Modo bici · Audio sin cortes</h3>
+<p class="muted mini">Un solo MP3 continuo, sin saltos entre islas. Elegí la duración y tocá reproducir.</p>
+<div class="field"><label for="bikeModeDuration">Duración aproximada</label><select id="bikeModeDuration"><option value="15">15 minutos</option><option value="30">30 minutos</option></select></div>
+<audio id="bikeModeAudio" controls preload="metadata" style="width:100%;margin-top:16px"></audio>
+<p id="bikeModeStatus" class="muted mini" role="status">Elegí una duración para preparar el audio.</p>
+<p class="muted mini">Al completar el MP3 se suman los minutos reales al historial. Si lo detenés antes, no suma.</p>
+</div><div id="islandList" hidden></div></section>
 <section id="live" hidden><h2 class="sec-title">Clases Live</h2><div id="liveWorkspace"></div></section><section id="historial" hidden><h2 class="sec-title">Historial</h2><div class="panel"><div id="historyList"></div><div class="actions"><button class="btn secondary" id="exportCSV" type="button">Exportar registro CSV</button></div></div></section>
 <section id="ajustes" hidden><h2 class="sec-title">Plan y respaldo</h2><div class="panel"><form id="settingsForm" class="formgrid"><div class="field"><label for="startDate">Primer día de clases</label><input type="date" id="startDate"></div><div class="field"><label for="weeklyGoal">Meta semanal de referencia (min)</label><input type="number" min="30" max="900" id="weeklyGoal"></div><div class="field"><label for="lessonMins">Duración de clase (min)</label><input type="number" min="10" max="120" id="lessonMins"></div><div class="field"><label for="reviewMins">Repaso en días libres (min)</label><input type="number" min="0" max="60" id="reviewMins"></div><div class="field full"><p class="mini muted">Frecuencia: una clase cada dos días, sin hora fija. Los días intermedios son repasos. Cambiar la fecha inicial modifica el calendario previsto, pero conserva todo tu historial.</p><button class="btn" type="submit">Guardar plan</button></div></form></div><h2 class="sec-title">Tus datos</h2><div class="panel"><p>Todo se guarda <strong>en este navegador y este dispositivo</strong>. No se envía a ningún servidor. Si borrás los datos del navegador o cambiás de dispositivo, podés perder el registro.</p><div class="notice">Hacé una copia de seguridad JSON regularmente. Para pasar tus datos a otro dispositivo, importá ese archivo.</div><div class="actions"><button class="btn secondary" id="exportJSON">Exportar respaldo JSON</button><button class="btn ghost" id="importButton">Importar respaldo</button><input id="importFile" type="file" accept="application/json,.json" class="sr"><button class="btn danger" id="clearData">Borrar registros</button></div></div></section>
-<p class="footer">Mijn Nederlands · Versión personal 3.6 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
+<p class="footer">Mijn Nederlands · Versión personal 3.7 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
 </main><div id="goalToast" class="goal-toast" role="status" aria-live="polite" hidden></div>
 <script>
 'use strict';
@@ -135,4 +142,29 @@ function download(name,content,type){const blob=new Blob([content],{type}),a=doc
 $('exportJSON').onclick=()=>download('mijn-nederlands-respaldo-'+localISO()+'.json',JSON.stringify(state,null,2),'application/json');$('importButton').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(!p.settings||!Array.isArray(p.entries)||!Array.isArray(p.islands))throw Error('Estructura incorrecta');if(confirm('¿Reemplazar todos los datos actuales con este respaldo?')){state=p;save();alert('Respaldo importado')}}catch(err){alert('No pude leer el archivo de respaldo: '+err.message)}e.target.value=''};
 $('exportCSV').onclick=()=>{const cols=['date','minutes','kind','topic','confidence','newPhrases','learned','mistakes'];const quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"';download('mijn-nederlands-historial-'+localISO()+'.csv','\uFEFF'+[cols.join(','),...state.entries.map(e=>cols.map(k=>quote(e[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8')};$('clearData').onclick=()=>{if(confirm('¿Borrar TODOS los registros de práctica? Las islas y el plan quedarán guardados.')){state.entries=[];save()}};
 let seconds=0,running=false,interval;function drawTimer(){$('timerDisplay').textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;$('timerButton').textContent=running?'Pausar':'Iniciar'}$('timerButton').onclick=()=>{running=!running;if(running){interval=setInterval(()=>{seconds++;drawTimer()},1000)}else clearInterval(interval);drawTimer()};$('timerReset').onclick=()=>{running=false;clearInterval(interval);seconds=0;drawTimer()};$('timerApply').onclick=()=>{if(seconds<30){alert('El temporizador todavía no llegó a 30 segundos.');return}$('duration').value=Math.max(1,Math.round(seconds/60));alert('Minutos cargados al formulario. Guardá la práctica cuando termines.')};render();
-</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script><script src="./audio-library.js?v=9"></script><script src="./island-feedback.js?v=4"></script><script src="./live-classes.js?v=1"></script><script src="./calendar-controls.js?v=1"></script><script src="./smart-playlist.js?v=3"></script></body></html>
+</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script><script src="./audio-library.js?v=9"></script><script src="./island-feedback.js?v=4"></script><script src="./live-classes.js?v=1"></script><script src="./calendar-controls.js?v=1"></script><script>
+(function(){
+const player=document.getElementById('bikeModeAudio');
+const duration=document.getElementById('bikeModeDuration');
+const status=document.getElementById('bikeModeStatus');
+if(!player||!duration||!status)return;
+function setSource(){
+ player.pause();
+ player.src='./audio/bici-'+duration.value+'min.mp3';
+ player.load();
+ status.textContent='Audio de aproximadamente '+duration.value+' minutos listo. Tocá Play.';
+}
+duration.addEventListener('change',setSource);
+player.addEventListener('ended',()=>{
+ const secs=Number(player.duration);
+ if(Number.isFinite(secs)&&secs>0&&typeof window.recordIslandPlayback==='function'){
+  const ok=window.recordIslandPlayback('bike',secs);
+  if(ok)status.textContent='¡Audio terminado! '+(Math.round(secs/6)/10)+' minutos registrados.';
+ }
+});
+player.addEventListener('error',()=>{
+ if(player.currentSrc)status.textContent='No se pudo cargar el audio; probá recargar esta página.';
+});
+setSource();
+})();
+</script><script src="./smart-playlist.js?v=3"></script></body></html>
