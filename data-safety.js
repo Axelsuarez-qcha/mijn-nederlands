@@ -12,12 +12,12 @@ function readAll(){
  return data
 }
 function meaningful(data){
- try{
-  const core=JSON.parse(data.mijn_nederlands_v1||'{}');
-  const phrases=JSON.parse(data.mijn_nederlands_phrase_inbox_v1||'{}');
-  const feedback=JSON.parse(data.mijn_nederlands_feedback_v1||'{}');
-  return (core.entries?.length||0)+(phrases.phrases?.length||0)+Object.keys(feedback).length+(Object.keys(core.liveReschedules||{}).length);
- }catch{return 0}
+ const parse=(key)=>{try{return JSON.parse(data[key]||'{}')||{}}catch{return {}}};
+ const core=parse('mijn_nederlands_v1'),phrases=parse('mijn_nederlands_phrase_inbox_v1'),feedback=parse('mijn_nederlands_feedback_v1');
+ return (Array.isArray(core.entries)?core.entries.length:0)
+ +(Array.isArray(phrases.phrases)?phrases.phrases.length:0)
+ +Object.keys(feedback).length
+ +Object.keys(core.liveReschedules||{}).length;
 }
 function openDB(){return new Promise((resolve,reject)=>{
  const req=indexedDB.open(DBNAME,1);
@@ -111,7 +111,7 @@ $('safetyRecover').onclick=async()=>{
 };
 window.MijnDataSafety={snapshot};
 setTimeout(()=>snapshot().then(refresh),500);
-setInterval(()=>snapshot(),30000);
+setInterval(()=>snapshot(),5000);
 window.addEventListener('pagehide',()=>{snapshot()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')snapshot()});
 })();
