@@ -54,6 +54,7 @@ function redrawArchives(){
   const restore=document.createElement('button');restore.type='button';restore.textContent='Restaurar a pendientes';
   restore.onclick=()=>{
    if(!confirm('¿Volver a agregar estas propuestas a la lista de pendientes? No se borrarán las que ya tenés.'))return;
+   const originalGroups=db.groups.slice(),originalPhrases=db.phrases.slice(),originalArchives=db.archives.slice();
    const existingGroups=new Set(db.groups.map(g=>g.id)),existingPhrases=new Set(db.phrases.map(p=>p.id));
    const groupMap={};
    for(const g of a.groups){
@@ -66,7 +67,7 @@ function redrawArchives(){
    }
    const old=db.archives;db.archives=old.filter(x=>x.id!==a.id);
    if(persist()){redraw();$('exportStatus').textContent='Propuestas restauradas a pendientes.'}
-   else db.archives=old;
+   else{db.groups=originalGroups;db.phrases=originalPhrases;db.archives=originalArchives;}
   };
   actions.appendChild(restore);wrap.appendChild(actions);root.appendChild(wrap)
  }
