@@ -19,19 +19,15 @@ async function show(){
  const d=data.find(x=>x[0]===selected);$('soundLines').replaceChildren();
  d[2].forEach((line,i)=>{const b=document.createElement('button');b.type='button';b.className='soundline';b.textContent=(i+1)+'. '+line;b.onclick=()=>speak(i,false);$('soundLines').appendChild(b)});
  if(url)URL.revokeObjectURL(url);url=null;
- $('soundAudio').pause();$('soundAudio').removeAttribute('src');$('soundAudio').load();
+ const player=$('soundAudio');player.pause();player.removeAttribute('src');player.load();
+ const src=remoteFiles[selected];
+ function useHosted(){if(view!==renderToken)return;player.src=src;player.load();$('soundNotice').textContent='Audio disponible desde GitHub. Tocá reproducir.'}
+ player.onerror=()=>{if(view!==renderToken)return;if(url){URL.revokeObjectURL(url);url=null;useHosted();return}$('soundNotice').textContent='No pude reproducir este archivo. Probá actualizar la página o abrir el MP3 directamente en GitHub.'};
  try{
   const file=await store('readonly',selected);if(view!==renderToken)return;
-  if(file){url=URL.createObjectURL(file);$('soundAudio').src=url;$('soundNotice').textContent='MP3 guardado en este celular.';return}
+  if(file){url=URL.createObjectURL(file);player.src=url;player.load();$('soundNotice').textContent='MP3 guardado en este celular. Si falla, probaré el de GitHub.';return}
  }catch(e){console.warn('No se pudo leer el audio local',e)}
- try{
-  const src=remoteFiles[selected];const response=await fetch(src,{method:'HEAD',cache:'no-store'});
-  if(view!==renderToken)return;
-  if(response.ok&&((response.headers.get('content-type')||'').includes('audio')||Number(response.headers.get('content-length'))>1000)){
-   $('soundAudio').src=src;$('soundNotice').textContent='MP3 cargado automáticamente desde GitHub.';return
-  }
- }catch(e){console.warn('No se pudo consultar el audio remoto',e)}
- if(view===renderToken)$('soundNotice').textContent='El MP3 de esta isla aún no está publicado en GitHub. Podés importarlo desde el celular.'
+ useHosted();
 }
 function speak(from,all){if(!('speechSynthesis' in window)){alert('La voz de Android no está disponible. Usá el reproductor MP3.');return}stop();$('soundAudio').pause();let i=from,n=0;const mine=token,lines=data.find(x=>x[0]===current)[2],count=Number($('soundRepeat').value),wait=Number($('soundPause').value)*1000;function next(){if(mine!==token)return;if(i>=lines.length){$('soundProgress').textContent='Práctica terminada';return}$('soundProgress').textContent='Frase '+(i+1)+'/10 · Repetición '+(n+1)+'/'+count;const u=new SpeechSynthesisUtterance(lines[i]);u.lang='nl-NL';u.rate=.88;const voices=speechSynthesis.getVoices();u.voice=voices.find(v=>v.lang.toLowerCase()==='nl-nl')||null;u.onend=()=>{if(mine!==token)return;n++;if(n>=count){n=0;i++;if(!all){$('soundProgress').textContent='Frase completada';return}}delay=setTimeout(next,wait)};u.onerror=()=>{$('soundProgress').textContent='No se pudo reproducir la voz. Revisá las voces de Android.'};speechSynthesis.speak(u)}next()}
 $('soundIsland').onchange=show;$('soundPractice').onclick=()=>speak(0,true);$('soundStop').onclick=stop;
