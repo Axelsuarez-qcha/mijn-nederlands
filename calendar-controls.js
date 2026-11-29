@@ -18,6 +18,10 @@ function openDay(s){
  $('editDayTime').value=plan.time||'';
  $('editLiveTime').value=plan.liveTime||'';
  $('liveTimeField').hidden=!plan.liveScheduled;
+ $('moveLiveField').hidden=!plan.liveScheduled;
+ $('moveLiveDate').value='';
+ $('moveLiveDate').min=new Date().toLocaleDateString('sv-SE');
+
  $('swapMessage').textContent='Islands y clases Live son actividades independientes.';
 }
 $('calendar').addEventListener('click',e=>{
@@ -28,6 +32,15 @@ $('saveDayTime').onclick=()=>{
  const time=$('editDayTime').value,liveTime=$('editLiveTime').value;
  window.saveDayTime(selected,time,window.getDayPlan(selected).liveScheduled?liveTime:'');
  openDay(selected);$('swapMessage').textContent='Horarios guardados.';
+};
+$('moveLiveButton').onclick=()=>{
+ if(!selected)return;
+ const target=$('moveLiveDate').value;
+ const result=window.moveLiveClass?.(selected,target);
+ if(result?.ok){
+  const origin=selected;openDay(target);
+  $('swapMessage').textContent='Clase Live movida de '+dayLabel(origin)+' a '+dayLabel(target)+'. Las Islands quedan igual.';
+ }else $('swapMessage').textContent=result?.reason||'No se pudo mover la clase.';
 };
 $('cancelDayEdit').onclick=()=>{$('dayEditor').hidden=true;selected=''};
 function reminderSave(){settings.enabled=$('reminderOn').checked;settings.time=$('reminderTime').value||'19:00';try{localStorage.setItem(K,JSON.stringify(settings))}catch(e){$('reminderInfo').textContent='No pude guardar el recordatorio.';return}
