@@ -45,6 +45,22 @@ async function show(){
  useHosted();
 }
 function speak(from,all){if(!('speechSynthesis' in window)){alert('La voz de Android no está disponible. Usá el reproductor MP3.');return}stop();$('soundAudio').pause();let i=from,n=0;const mine=token,lines=data.find(x=>x[0]===current)[2],count=Number($('soundRepeat').value),wait=Number($('soundPause').value)*1000;function next(){if(mine!==token)return;if(i>=lines.length){$('soundProgress').textContent='Práctica terminada';return}$('soundProgress').textContent='Frase '+(i+1)+'/10 · Repetición '+(n+1)+'/'+count;const u=new SpeechSynthesisUtterance(lines[i]);u.lang='nl-NL';u.rate=.88;const voices=speechSynthesis.getVoices();u.voice=voices.find(v=>v.lang.toLowerCase()==='nl-nl')||null;u.onend=()=>{if(mine!==token)return;n++;if(n>=count){n=0;i++;if(!all){$('soundProgress').textContent='Frase completada';return}}delay=setTimeout(next,wait)};u.onerror=()=>{$('soundProgress').textContent='No se pudo reproducir la voz. Revisá las voces de Android.'};speechSynthesis.speak(u)}next()}
+window.playHostedIslandInstantly=islandId=>{
+ const d=data.find(x=>x[0]===islandId);
+ if(!d)throw Error('Isla no encontrada');
+ // Keep the entire transition within the audio ended event: no IndexedDB waits.
+ stop();renderToken++;current=islandId;loadedIsland=islandId;
+ $('soundIsland').value=islandId;
+ const player=$('soundAudio');
+ if(url){URL.revokeObjectURL(url);url=null}
+ player.onerror=()=>$('soundNotice').textContent='Error al reproducir '+d[1]+'.';
+ player.autoplay=true;
+ player.src=remoteFiles[islandId];
+ player.load();
+ $('soundNotice').textContent='Reproduciendo '+d[1]+'…';
+ if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:d[1],artist:'Mijn Nederlands',album:'Language Islands'})}catch{}}
+ return player.play();
+};
 window.playIslandById=async islandId=>{
  if(!data.some(x=>x[0]===islandId))throw Error('Isla no encontrada');
  $('soundIsland').value=islandId;
