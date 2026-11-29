@@ -101,6 +101,7 @@ window.saveDayTime=(date,time)=>{state.scheduleOverrides=state.scheduleOverrides
 window.swapScheduleDays=(a,b)=>{if(!a||!b||a===b)return false;state.scheduleOverrides=state.scheduleOverrides||{};const ta=isClass(a),tb=isClass(b);if(ta===tb)return false;const va=state.scheduleOverrides[a]?.time||'',vb=state.scheduleOverrides[b]?.time||'';state.scheduleOverrides[a]={type:tb?'class':'review',time:vb};state.scheduleOverrides[b]={type:ta?'class':'review',time:va};save();return true};
 window.getDailyStats=date=>{const entries=state.entries.filter(x=>x.date===date);const sum=arr=>arr.reduce((v,e)=>v+(Number(e.minutes)||0),0);const minutes=isClass(date)?sum(entries.filter(e=>e.kind==='Clase Live'||e.kind==='Clase guiada')):sum(entries);return {minutes,total:sum(entries),target:isClass(date)?Number(state.settings.lessonMins):Number(state.settings.reviewMins),exercises:entries.length}};
 window.getCalendarEntries=()=>state.entries.slice();
+window.getIslandPlayHistory=()=>state.entries.filter(e=>e.kind==='Audio / repetición').map(e=>({date:e.date,topic:e.topic,minutes:Number(e.minutes)||0}));
 function weekStart(s){let d=parseDay(s);const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return localISO(d)}
 function switchTab(id){document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);render()};window.switchTab=switchTab;
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
