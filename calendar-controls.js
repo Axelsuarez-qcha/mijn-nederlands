@@ -7,44 +7,29 @@ let settings={enabled:false,time:'19:00',seen:''};
 try{settings={...settings,...JSON.parse(localStorage.getItem(K)||'{}')}}catch{}
 $('reminderOn').checked=!!settings.enabled;
 $('reminderTime').value=settings.time||'19:00';
-let selected='',swapping='';
+let selected='';
 function localDate(s){return new Date(s+'T12:00:00')}
 function dayLabel(s){return localDate(s).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}
-function openDay(s){selected=s;const plan=window.getDayPlan(s);
+function openDay(s){
+ selected=s;const plan=window.getDayPlan(s);
  $('dayEditor').hidden=false;
  $('editDayTitle').textContent=dayLabel(s);
- $('editDayType').textContent=plan.type==='class'?'Clase Live obligatoria':'Día de repaso';
+ $('editDayType').textContent='Islands obligatorias cada día'+(plan.liveScheduled?' + clase Live adicional':'');
  $('editDayTime').value=plan.time||'';
- $('swapMessage').textContent=swapping?'Elegí otro día del calendario para intercambiar.':'Podés fijar un horario o intercambiar una clase con un día de repaso.';
- $('swapDay').textContent=swapping?'Cancelar intercambio':'Intercambiar con otro día';
+ $('editLiveTime').value=plan.liveTime||'';
+ $('liveTimeField').hidden=!plan.liveScheduled;
+ $('swapMessage').textContent='Islands y clases Live son actividades independientes.';
 }
 $('calendar').addEventListener('click',e=>{
- const button=e.target.closest('[data-plan-date]');if(!button)return;
- const d=button.dataset.planDate;
- if(swapping){
-  const first=swapping;swapping='';
-  if(first===d){openDay(d);return}
-  if(!window.swapScheduleDays(first,d)){$('swapMessage').textContent='Elegí un día del otro tipo (Clase vs. Repaso).';openDay(first);return}
-  openDay(d);
-  $('swapMessage').textContent='Días intercambiados. El calendario y las metas se actualizaron.';
-  return;
- }
- openDay(d)
+ const button=e.target.closest('[data-plan-date]');if(button)openDay(button.dataset.planDate);
 });
 $('saveDayTime').onclick=()=>{
  if(!selected)return;
- const time=$('editDayTime').value;
- window.saveDayTime(selected,time);
- openDay(selected);
- $('swapMessage').textContent=time?'Horario guardado: '+time+'.':'Horario eliminado.';
+ const time=$('editDayTime').value,liveTime=$('editLiveTime').value;
+ window.saveDayTime(selected,time,window.getDayPlan(selected).liveScheduled?liveTime:'');
+ openDay(selected);$('swapMessage').textContent='Horarios guardados.';
 };
-$('swapDay').onclick=()=>{
- if(!selected)return;
- if(swapping){swapping='';openDay(selected);return}
- swapping=selected;openDay(selected);
- $('swapMessage').textContent='Seleccioná otro día de tipo contrario para intercambiar Clase y Repaso.';
-};
-$('cancelDayEdit').onclick=()=>{$('dayEditor').hidden=true;swapping='';selected=''};
+$('cancelDayEdit').onclick=()=>{$('dayEditor').hidden=true;selected=''};
 function reminderSave(){settings.enabled=$('reminderOn').checked;settings.time=$('reminderTime').value||'19:00';try{localStorage.setItem(K,JSON.stringify(settings))}catch(e){$('reminderInfo').textContent='No pude guardar el recordatorio.';return}
  $('reminderInfo').textContent=settings.enabled?'Aviso activado mientras Mijn Nederlands esté abierto. Para avisos garantizados con la app cerrada, usá el calendario.':'Avisos dentro de la aplicación desactivados.';
  if(settings.enabled&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
@@ -57,7 +42,7 @@ function checkReminder(){
  if(hh<settings.time||settings.seen===date)return;
  const stats=window.getDailyStats(date);
  if(stats.minutes>=stats.target)return;
- const text='Todavía te faltan '+Math.max(0,Math.ceil(stats.target-stats.minutes))+' minutos de '+(window.getDayPlan(date).type==='class'?'clase Live':'repaso')+'.';
+ const text='Todavía te faltan '+Math.max(0,Math.ceil(stats.target-stats.minutes))+' minutos de Islands hoy.';
  settings.seen=date;localStorage.setItem(K,JSON.stringify(settings));
  $('reminderInfo').textContent='Recordatorio de hoy: '+text;
  if('Notification' in window&&Notification.permission==='granted'&&document.visibilityState==='visible'){
@@ -76,13 +61,21 @@ $('exportCalendar').onclick=()=>{
   const d=new Date(today+'T12:00:00');d.setDate(d.getDate()+i);
   const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const plan=window.getDayPlan(day),stats=window.getDailyStats(day);
-  if(stats.minutes>=stats.target)continue;
-  const time=plan.time||settings.time||'19:00',len=plan.type==='class'?30:7;
-  events.push(['BEGIN:VEVENT','UID:mijn-nl-'+day+'@mijn-nederlands','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''),
+  if(stats.minutes>=stats.target&&!plan.liveScheduled)continue;
+  const time=plan.time||settings.time||'19:00',len=Number(stats.target)||7;
+  if(stats.minutes<stats.target)events.push(['BEGIN:VEVENT','UID:mijn-nl-islands-'+day+'@mijn-nederlands','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''),
     'DTSTART:'+icsDT(day,time),'DTEND:'+plusMinutes(day,time,len),
-    'SUMMARY:'+escIC(plan.type==='class'?'Nederlands — Clase Live':'Nederlands — Repaso'),
-    'DESCRIPTION:'+escIC('Mijn Nederlands: practicar durante '+len+' minutos.'),
-    'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Recordatorio Mijn Nederlands','END:VALARM','END:VEVENT'].join('\r\n'));
+    'SUMMARY:'+escIC('Nederlands — Islands'),
+    'DESCRIPTION:'+escIC('Mijn Nederlands: Islands diarias durante '+len+' minutos.'),
+    'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Recordatorio Islands','END:VALARM','END:VEVENT'].join('\r\n'));
+  if(plan.liveScheduled&&stats.liveMinutes<stats.liveTarget){
+   const liveTime=plan.liveTime||'18:00',duration=Number(stats.liveTarget)||30;
+   events.push(['BEGIN:VEVENT','UID:mijn-nl-live-'+day+'@mijn-nederlands','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,''),
+      'DTSTART:'+icsDT(day,liveTime),'DTEND:'+plusMinutes(day,liveTime,duration),
+      'SUMMARY:'+escIC('Nederlands — Clase Live adicional'),
+      'DESCRIPTION:'+escIC('Clase Live adicional programada de '+duration+' minutos.'),
+      'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:Recordatorio clase Live','END:VALARM','END:VEVENT'].join('\r\n'));
+  }
  }
  const content='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Mijn Nederlands//Practice Tracker//ES\r\nCALSCALE:GREGORIAN\r\n'+events.join('\r\n')+'\r\nEND:VCALENDAR\r\n';
  const blob=new Blob([content],{type:'text/calendar;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
