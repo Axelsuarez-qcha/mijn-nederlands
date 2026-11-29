@@ -1,0 +1,53 @@
+name: Build continuous bike audio
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-bike-audio.yml'
+      - 'Isla_001_Presentacion_2_repeticiones_5s.mp3'
+      - 'Isla_002_Llamadas_2_repeticiones_5s.mp3'
+      - 'Isla_003_Gimnasio_2_repeticiones_5s.mp3'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Combine MP3 files into continuous sessions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audio
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
+          files = [
+            'Isla_003_Gimnasio_2_repeticiones_5s.mp3',
+            'Isla_002_Llamadas_2_repeticiones_5s.mp3',
+            'Isla_001_Presentacion_2_repeticiones_5s.mp3'
+          ]
+          for target in [15,30]:
+              durations=[float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',f],text=True).strip()) for f in files]
+              total=0
+              playlist=[]
+              while total < target*60 and len(playlist) < 40:
+                  idx=len(playlist)%len(files)
+                  playlist.append(files[idx])
+                  total+=durations[idx]
+              pl=Path('audio')/f'concat-{target}.txt'
+              pl.write_text(''.join(f"file '../{f}'\n" for f in playlist))
+              subprocess.run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',str(pl),'-map','0:a:0','-c:a','libmp3lame','-b:a','112k','-id3v2_version','3',f'audio/bici-{target}min.mp3'],check=True)
+              print(target, 'minutes target; actual',round(total/60,1),'minutes')
+          PY
+      - name: Commit finished MP3 sessions
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/bici-15min.mp3 audio/bici-30min.mp3
+          if ! git diff --cached --quiet; then
+            git commit -m "Build continuous bike audio sessions"
+            git push
+          fi
