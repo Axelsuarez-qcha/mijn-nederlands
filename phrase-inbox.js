@@ -2,12 +2,12 @@
 'use strict';
 const host=document.getElementById('phraseInbox');if(!host)return;
 const KEY='mijn_nederlands_phrase_inbox_v1';
-let db={groups:[],phrases:[]};
-try{const data=JSON.parse(localStorage.getItem(KEY)||'{}');if(data&&Array.isArray(data.groups)&&Array.isArray(data.phrases))db=data}catch{}
+let db={groups:[],phrases:[],archives:[]};
+try{const data=JSON.parse(localStorage.getItem(KEY)||'{}');if(data&&Array.isArray(data.groups)&&Array.isArray(data.phrases))db={...data,archives:Array.isArray(data.archives)?data.archives:[]}}catch{}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"':'&quot;'}[c]));
 const css=document.createElement('style');css.textContent='.phr-panel{border:1px solid #dce7dc;background:#fff;border-radius:17px;padding:17px;margin:12px 0 18px}.phr-panel h3{margin:0 0 12px}.phr-panel label{display:block;color:#365749;font-weight:650;font-size:13px;margin:11px 0 5px}.phr-panel input,.phr-panel select,.phr-panel textarea{width:100%;font:inherit;max-width:100%}.phr-panel textarea{min-height:84px}.phr-panel button{border:1px solid #c8daca;border-radius:10px;padding:10px 12px;font:inherit;background:#edf5ee;color:#1c523e}.phr-panel button.primary{background:#206f52;color:white}.phr-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.phr-card{padding:13px 0;border-top:1px solid #e6eee6}.phr-card:first-child{border-top:0}.phr-card p{margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere}.phr-meta{font-size:12px;color:#607166}.phr-status{min-height:20px;font-size:13px;color:#236545}.phr-group-title{font-size:14px;font-weight:700;color:#214d3a;margin:15px 0 6px}.phr-muted{color:#607166;font-size:13px}.phr-counter{font-variant-numeric:tabular-nums;font-weight:650;color:#315b45}.phr-inline{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:500px){.phr-inline{grid-template-columns:1fr}}';document.head.appendChild(css);
-host.innerHTML='<div class="phr-panel"><h3>➕ Guardar una frase</h3><form id="phraseAddForm"><label for="phraseText">¿Qué querés aprender a decir?</label><textarea id="phraseText" required maxlength="2000" placeholder="Ej.: ¿Podrías hablar un poco más despacio? / Can I use this machine?"></textarea><div class="phr-inline"><div><label for="phraseLanguage">Idioma de origen</label><select id="phraseLanguage"><option value="Español">Español</option><option value="Inglés">Inglés</option><option value="Otro / mixto">Otro / mixto</option></select></div><div><label for="phraseGroup">Agrupar en isla</label><select id="phraseGroup"></select></div></div><div class="phr-actions"><button type="submit" class="primary">Guardar frase</button></div><div id="phraseStatus" class="phr-status" role="status" aria-live="polite"></div></form></div><div class="phr-panel"><h3>📁 Organizar futuras islas</h3><label for="newGroupName">Nombre de la nueva isla</label><input id="newGroupName" maxlength="100" placeholder="Ej.: Restaurante, entrevistas, llamadas al médico"><label for="newGroupNotes">Objetivo o contexto (opcional)</label><textarea id="newGroupNotes" placeholder="Ej.: Quiero aprender a reservar una mesa y explicar alergias."></textarea><div class="phr-actions"><button id="createGroup" type="button">Crear isla</button></div><div id="groupStatus" class="phr-status" role="status"></div></div><div class="phr-panel"><h3>🗂️ Mis frases pendientes <span id="phraseCount" class="phr-counter"></span></h3><p class="phr-muted">Podés cambiar una frase de grupo, editarla o eliminarla antes de exportar. Los cambios se guardan automáticamente en este celular.</p><div id="phraseList"></div></div><div class="phr-panel"><h3>📤 Enviar a ChatGPT</h3><p class="phr-muted">Se prepara un único texto con las islas propuestas y las frases sueltas. Pegalo en un chat de este proyecto para crear nuevas Language Islands en neerlandés. ChatGPT no recibe los datos automáticamente desde esta web.</p><div class="phr-actions"><button id="phraseCopy" class="primary" type="button">Copiar todas las frases</button><button id="phraseShare" type="button">Compartir con ChatGPT</button></div><div id="exportStatus" class="phr-status" role="status" aria-live="polite"></div><details><summary>Vista previa del texto para ChatGPT</summary><textarea id="phrasePreview" readonly style="min-height:210px;margin-top:12px"></textarea></details></div>';
+host.innerHTML='<div class="phr-panel"><h3>➕ Guardar una frase</h3><form id="phraseAddForm"><label for="phraseText">¿Qué querés aprender a decir?</label><textarea id="phraseText" required maxlength="2000" placeholder="Ej.: ¿Podrías hablar un poco más despacio? / Can I use this machine?"></textarea><div class="phr-inline"><div><label for="phraseLanguage">Idioma de origen</label><select id="phraseLanguage"><option value="Español">Español</option><option value="Inglés">Inglés</option><option value="Otro / mixto">Otro / mixto</option></select></div><div><label for="phraseGroup">Agrupar en isla</label><select id="phraseGroup"></select></div></div><div class="phr-actions"><button type="submit" class="primary">Guardar frase</button></div><div id="phraseStatus" class="phr-status" role="status" aria-live="polite"></div></form></div><div class="phr-panel"><h3>📁 Organizar futuras islas</h3><label for="newGroupName">Nombre de la nueva isla</label><input id="newGroupName" maxlength="100" placeholder="Ej.: Restaurante, entrevistas, llamadas al médico"><label for="newGroupNotes">Objetivo o contexto (opcional)</label><textarea id="newGroupNotes" placeholder="Ej.: Quiero aprender a reservar una mesa y explicar alergias."></textarea><div class="phr-actions"><button id="createGroup" type="button">Crear isla</button></div><div id="groupStatus" class="phr-status" role="status"></div></div><div class="phr-panel"><h3>🗂️ Mis frases pendientes <span id="phraseCount" class="phr-counter"></span></h3><p class="phr-muted">Podés cambiar una frase de grupo, editarla o eliminarla antes de exportar. Los cambios se guardan automáticamente en este celular.</p><div id="phraseList"></div></div><div class="phr-panel"><h3>📤 Enviar a ChatGPT</h3><p class="phr-muted">Se prepara un único texto con las islas propuestas y las frases sueltas. Pegalo en un chat de este proyecto para crear nuevas Language Islands en neerlandés. ChatGPT no recibe los datos automáticamente desde esta web.</p><div class="phr-actions"><button id="phraseCopy" class="primary" type="button">Copiar todas las frases</button><button id="phraseShare" type="button">Compartir con ChatGPT</button><button id="phraseArchive" type="button">Archivar y limpiar propuestas</button></div><div id="exportStatus" class="phr-status" role="status" aria-live="polite"></div><details><summary>Vista previa del texto para ChatGPT</summary><textarea id="phrasePreview" readonly style="min-height:210px;margin-top:12px"></textarea></details></div><div class="phr-panel"><h3>🗃️ Propuestas archivadas <span id="archiveCount" class="phr-counter"></span></h3><p class="phr-muted">Cuando limpies las propuestas, se conservará aquí una copia para recuperarlas si las necesitás. No se exportan nuevamente mientras estén archivadas.</p><div id="archiveList"></div></div>';
 const $=id=>document.getElementById(id);
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){$('phraseStatus').textContent='No pude guardar los datos en este navegador: '+e.message;return false}}
 function groupOptions(selected=''){return '<option value="">Sin isla · Frases sueltas</option>'+db.groups.map(g=>'<option value="'+esc(g.id)+'"'+(selected===g.id?' selected':'')+'>'+esc(g.name)+'</option>').join('')}
@@ -39,8 +39,48 @@ function redraw(){
   }
  }
  if(!db.phrases.length){const empty=document.createElement('p');empty.className='phr-muted';empty.textContent='Todavía no guardaste frases. Agregá una arriba para empezar.';root.appendChild(empty)}
- $('phrasePreview').value=exportPrompt()
+ $('phrasePreview').value=exportPrompt();
+ redrawArchives()
 }
+function redrawArchives(){
+ $('archiveCount').textContent='('+db.archives.length+')';
+ const root=$('archiveList');root.replaceChildren();
+ if(!db.archives.length){const p=document.createElement('p');p.className='phr-muted';p.textContent='Todavía no hay propuestas archivadas.';root.appendChild(p);return}
+ for(const a of db.archives.slice().reverse()){
+  const wrap=document.createElement('div');wrap.className='phr-card';
+  const date=document.createElement('strong');date.textContent=new Date(a.createdAt).toLocaleString('es-AR');wrap.appendChild(date);
+  const info=document.createElement('p');info.className='phr-muted';info.textContent=a.phrases.length+' frases · '+a.groups.length+' islas propuestas';wrap.appendChild(info);
+  const actions=document.createElement('div');actions.className='phr-actions';
+  const restore=document.createElement('button');restore.type='button';restore.textContent='Restaurar a pendientes';
+  restore.onclick=()=>{
+   if(!confirm('¿Volver a agregar estas propuestas a la lista de pendientes? No se borrarán las que ya tenés.'))return;
+   const existingGroups=new Set(db.groups.map(g=>g.id)),existingPhrases=new Set(db.phrases.map(p=>p.id));
+   const groupMap={};
+   for(const g of a.groups){
+    const id=existingGroups.has(g.id)?uid():g.id;existingGroups.add(id);groupMap[g.id]=id;
+    db.groups.push({...g,id});
+   }
+   for(const p of a.phrases){
+    const id=existingPhrases.has(p.id)?uid():p.id;existingPhrases.add(id);
+    db.phrases.push({...p,id,groupId:groupMap[p.groupId]||''});
+   }
+   const old=db.archives;db.archives=old.filter(x=>x.id!==a.id);
+   if(persist()){redraw();$('exportStatus').textContent='Propuestas restauradas a pendientes.'}
+   else db.archives=old;
+  };
+  actions.appendChild(restore);wrap.appendChild(actions);root.appendChild(wrap)
+ }
+}
+$('phraseArchive').onclick=()=>{
+ if(!db.phrases.length&&!db.groups.length){$('exportStatus').textContent='No hay propuestas para limpiar.';return}
+ const count=db.phrases.length,groups=db.groups.length;
+ if(!confirm('¿Archivar y quitar de pendientes '+count+' frases y '+groups+' islas propuestas? Podrás recuperarlas desde Propuestas archivadas.'))return;
+ const original={groups:db.groups,phrases:db.phrases,archives:db.archives};
+ db.archives=[...db.archives,{id:uid(),createdAt:new Date().toISOString(),groups:structuredClone(db.groups),phrases:structuredClone(db.phrases)}];
+ db.groups=[];db.phrases=[];
+ if(persist()){redraw();$('exportStatus').textContent='Propuestas archivadas. Tu lista de pendientes quedó limpia.'}
+ else{db.groups=original.groups;db.phrases=original.phrases;db.archives=original.archives}
+};
 function exportPrompt(){
  const parts=[
  'Estoy construyendo nuevas Language Islands para mi aplicación personal Mijn Nederlands. A continuación te paso frases que escribí en español, inglés o una mezcla de idiomas.',
