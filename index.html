@@ -21,7 +21,7 @@
 <section id="islas" hidden><h2 class="sec-title">Biblioteca de Language Islands</h2><p class="muted">Marcá cuánto dominás cada isla. No es un examen: el progreso es una autoevaluación que podemos revisar en las clases.</p><div id="islandList"></div><div class="panel"><h3>Agregar una nueva isla</h3><form id="islandForm" class="formgrid"><div class="field"><label for="islandName">Nombre / tema</label><input id="islandName" placeholder="Ej.: KPN, fútbol, supermercado" required></div><div class="field"><label for="islandDesc">Qué vas a practicar</label><input id="islandDesc" placeholder="Ej.: explicar que no tengo internet"></div><div class="field full"><button class="btn" type="submit">Agregar isla</button></div></form></div></section>
 <section id="historial" hidden><h2 class="sec-title">Historial</h2><div class="panel"><div id="historyList"></div><div class="actions"><button class="btn secondary" id="exportCSV" type="button">Exportar registro CSV</button></div></div></section>
 <section id="ajustes" hidden><h2 class="sec-title">Plan y respaldo</h2><div class="panel"><form id="settingsForm" class="formgrid"><div class="field"><label for="startDate">Primer día de clases</label><input type="date" id="startDate"></div><div class="field"><label for="weeklyGoal">Meta semanal de referencia (min)</label><input type="number" min="30" max="900" id="weeklyGoal"></div><div class="field"><label for="lessonMins">Duración de clase (min)</label><input type="number" min="10" max="120" id="lessonMins"></div><div class="field"><label for="reviewMins">Repaso en días libres (min)</label><input type="number" min="0" max="60" id="reviewMins"></div><div class="field full"><p class="mini muted">Frecuencia: una clase cada dos días, sin hora fija. Los días intermedios son repasos. Cambiar la fecha inicial modifica el calendario previsto, pero conserva todo tu historial.</p><button class="btn" type="submit">Guardar plan</button></div></form></div><h2 class="sec-title">Tus datos</h2><div class="panel"><p>Todo se guarda <strong>en este navegador y este dispositivo</strong>. No se envía a ningún servidor. Si borrás los datos del navegador o cambiás de dispositivo, podés perder el registro.</p><div class="notice">Hacé una copia de seguridad JSON regularmente. Para pasar tus datos a otro dispositivo, importá ese archivo.</div><div class="actions"><button class="btn secondary" id="exportJSON">Exportar respaldo JSON</button><button class="btn ghost" id="importButton">Importar respaldo</button><input id="importFile" type="file" accept="application/json,.json" class="sr"><button class="btn danger" id="clearData">Borrar registros</button></div></div></section>
-<p class="footer">Mijn Nederlands · Versión personal 3.2 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
+<p class="footer">Mijn Nederlands · Versión personal 3.3 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
 </main><div id="goalToast" class="goal-toast" role="status" aria-live="polite" hidden></div>
 <script>
 'use strict';
@@ -46,6 +46,23 @@ function recordIslandPlayback(islandId,durationSeconds){
  return true;
 }
 window.recordIslandPlayback=recordIslandPlayback;
+function recordLiveClass(){
+ const date=localISO();
+ const already=state.entries.some(e=>e.date===date&&e.kind==='Clase Live'&&e.liveOrigin==='feedback-v1');
+ if(already)return {ok:false,reason:'Hoy ya registraste una clase Live desde este botón.'};
+ const n=Number(state.settings.lessonMins)||30;
+ state.entries.push({id:'live'+Date.now(),created:new Date().toISOString(),date,minutes:n,kind:'Clase Live',topic:'General',confidence:3,newPhrases:0,learned:'Clase de conversación Live completada',mistakes:'',liveOrigin:'feedback-v1'});
+ save();
+ const total=state.entries.filter(e=>e.date===date).reduce((a,e)=>a+(Number(e.minutes)||0),0);
+ const target=isClass(date)?n:Number(state.settings.reviewMins)||7;
+ if(total>=target){
+ const toast=$('goalToast');toast.textContent='🎉 ¡Objetivo diario cumplido! Clase Live registrada.';toast.hidden=false;
+ clearTimeout(window._goalToastTimer);window._goalToastTimer=setTimeout(()=>toast.hidden=true,9000);
+ }
+ return {ok:true,minutes:n,total};
+}
+window.recordLiveClass=recordLiveClass;
+
 
 const defaultIslands=[{id:'i001',name:'001 · Presentación personal',description:'Origen, ciudad, trabajo y hobbies',level:0},{id:'i002',name:'002 · Llamadas telefónicas',description:'Citas, datos personales y pedir que repitan',level:0},{id:'i003',name:'003 · Gimnasio',description:'Máquinas, turnos, sets y pedir ayuda',level:0}];
 const defaults=()=>({version:2,settings:{start:'2026-11-30',weeklyGoal:130,lessonMins:30,reviewMins:7},islands:structuredClone(defaultIslands),entries:[]});
@@ -75,4 +92,4 @@ function download(name,content,type){const blob=new Blob([content],{type}),a=doc
 $('exportJSON').onclick=()=>download('mijn-nederlands-respaldo-'+localISO()+'.json',JSON.stringify(state,null,2),'application/json');$('importButton').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(!p.settings||!Array.isArray(p.entries)||!Array.isArray(p.islands))throw Error('Estructura incorrecta');if(confirm('¿Reemplazar todos los datos actuales con este respaldo?')){state=p;save();alert('Respaldo importado')}}catch(err){alert('No pude leer el archivo de respaldo: '+err.message)}e.target.value=''};
 $('exportCSV').onclick=()=>{const cols=['date','minutes','kind','topic','confidence','newPhrases','learned','mistakes'];const quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"';download('mijn-nederlands-historial-'+localISO()+'.csv','\uFEFF'+[cols.join(','),...state.entries.map(e=>cols.map(k=>quote(e[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8')};$('clearData').onclick=()=>{if(confirm('¿Borrar TODOS los registros de práctica? Las islas y el plan quedarán guardados.')){state.entries=[];save()}};
 let seconds=0,running=false,interval;function drawTimer(){$('timerDisplay').textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;$('timerButton').textContent=running?'Pausar':'Iniciar'}$('timerButton').onclick=()=>{running=!running;if(running){interval=setInterval(()=>{seconds++;drawTimer()},1000)}else clearInterval(interval);drawTimer()};$('timerReset').onclick=()=>{running=false;clearInterval(interval);seconds=0;drawTimer()};$('timerApply').onclick=()=>{if(seconds<30){alert('El temporizador todavía no llegó a 30 segundos.');return}$('duration').value=Math.max(1,Math.round(seconds/60));alert('Minutos cargados al formulario. Guardá la práctica cuando termines.')};render();
-</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script><script src="./audio-library.js?v=7"></script><script src="./island-feedback.js?v=1"></script></body></html>
+</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script><script src="./audio-library.js?v=7"></script><script src="./island-feedback.js?v=2"></script></body></html>
