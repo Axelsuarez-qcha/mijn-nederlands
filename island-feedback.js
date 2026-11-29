@@ -18,10 +18,10 @@ $('fbIsland').innerHTML=catalog.map(x=>'<option value="'+x.id+'">'+x.name+'</opt
 let id='i001',draft=null,dirty=false;
 const getIsland=()=>catalog.find(x=>x.id===id);
 function count(){const v=Object.values(draft.ratings);$('fbSummary').textContent=v.filter(x=>x==='fluent').length+' fluidas · '+v.filter(x=>x==='practice').length+' para repasar · '+(getIsland().lines.length-v.length)+' sin evaluar'}
-function persist(){savedData[id]={ratings:{...draft.ratings},notes:draft.notes,updated:new Date().toISOString()};localStorage.setItem(K,JSON.stringify(savedData));dirty=false;$('fbStatus').textContent='Feedback guardado'}
+function persist(){savedData[id]={ratings:{...draft.ratings},phraseNotes:{...(draft.phraseNotes||{})},notes:draft.notes,updated:new Date().toISOString()};localStorage.setItem(K,JSON.stringify(savedData));dirty=false;$('fbStatus').textContent='Feedback guardado'}
 function choose(next,completed){
  if(dirty)persist();
- id=next;draft=JSON.parse(JSON.stringify(savedData[id]||{ratings:{},notes:''}));dirty=false;
+ id=next;draft=JSON.parse(JSON.stringify(savedData[id]||{ratings:{},phraseNotes:{},notes:''}));dirty=false;draft.phraseNotes=draft.phraseNotes||{};
  $('fbIsland').value=id;$('fbNotes').value=draft.notes;$('fbStatus').textContent=completed?'¡Isla terminada! Marcá cómo te salieron las frases.':'';
  $('fbRows').replaceChildren();
  getIsland().lines.forEach((phrase,i)=>{
@@ -33,20 +33,20 @@ function choose(next,completed){
    if((draft.ratings[i]||'unset')===val)b.classList.add('active');
    b.onclick=()=>{if(val==='unset')delete draft.ratings[i];else draft.ratings[i]=val;dirty=true;for(const x of grp.children)x.classList.toggle('active',x===b);count();$('fbStatus').textContent='Cambios sin guardar'};
    grp.appendChild(b);
-  });div.appendChild(grp);$('fbRows').appendChild(div);
+  });div.appendChild(grp);const note=document.createElement('input');note.type='text';note.setAttribute('aria-label','Dificultad específica con esta frase');note.placeholder='¿Qué te cuesta de esta frase? Ej.: pronunciar uit';note.value=draft.phraseNotes[i]||'';note.oninput=()=>{draft.phraseNotes[i]=note.value;dirty=true;$('fbStatus').textContent='Cambios sin guardar'};div.appendChild(note);$('fbRows').appendChild(div);
  });count()
 }
 function prompt(){
- const all={...savedData,[id]:{ratings:{...draft.ratings},notes:draft.notes}};
+ const all={...savedData,[id]:{ratings:{...draft.ratings},phraseNotes:{...(draft.phraseNotes||{})},notes:draft.notes}};
  const parts=[];
  let totalPending=0;
  for(const island of catalog){
   const fb=all[island.id]||{ratings:{},notes:''};
-  const needs=island.lines.filter((p,i)=>fb.ratings&&fb.ratings[i]==='practice');
+  const needs=island.lines.map((p,i)=>({text:p,index:i})).filter(x=>fb.ratings&&fb.ratings[x.index]==='practice');
   const notes=(fb.notes||'').trim();
   if(!needs.length&&!notes)continue;
   totalPending+=needs.length;
-  parts.push('ISLA '+island.name+'\n'+(needs.length?'Frases para practicar:\n'+needs.map(p=>'- '+p).join('\n'):'Sin frases pendientes marcadas.')+(notes?'\nDificultades concretas: '+notes:''));
+  parts.push('ISLA '+island.name+'\n'+(needs.length?'Frases para practicar:\n'+needs.map(p=>'- '+p.text+((fb.phraseNotes||{})[p.index]?' | Dificultad: '+fb.phraseNotes[p.index]:'')).join('\n'):'Sin frases pendientes marcadas.')+(notes?'\nDificultades concretas: '+notes:''));
  }
  const general=($('fbGeneral').value||'').trim();
  return [
