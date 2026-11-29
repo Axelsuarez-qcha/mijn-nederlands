@@ -49,7 +49,7 @@
 <p class="muted mini" id="safetyLast">Preparando protección de datos…</p>
 <label for="safetyVersions">Recuperar copia local anterior</label><select id="safetyVersions"></select>
 <div class="actions"><button class="btn secondary" id="safetyRecover" type="button" disabled>Recuperar copia seleccionada</button></div><p class="mini muted" role="status" id="safetyStatus"></p></div><h2 class="sec-title">Tus datos</h2><div class="panel"><p>Todo se guarda en este navegador y dispositivo. Las actualizaciones del código no deberían borrar esos datos. Las copias locales también pueden desaparecer si borrás los datos de Chrome; por eso descargá una copia completa en tu teléfono o Drive.</p><div class="notice">Hacé una copia de seguridad JSON regularmente. Para pasar tus datos a otro dispositivo, importá ese archivo.</div><div class="actions"><button class="btn secondary" id="exportJSON">Exportar historial (formato anterior)</button><button class="btn ghost" id="importButton">Importar respaldo</button><input id="importFile" type="file" accept="application/json,.json" class="sr"><button class="btn danger" id="clearData">Borrar registros</button></div></div></section>
-<p class="footer">Mijn Nederlands · Versión personal 4.7 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
+<p class="footer">Mijn Nederlands · Versión personal 4.8 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
 </main><div id="goalToast" class="goal-toast" role="status" aria-live="polite" hidden></div>
 <script>
 'use strict';
@@ -194,7 +194,7 @@ const sorted=[...state.entries].sort((a,b)=>b.date.localeCompare(a.date)||b.crea
 }
 $('practiceDate').value=localISO();$('duration').value=isClass(localISO())?30:7;$('kind').value=isClass(localISO())?'Clase guiada':'Repaso breve';
 $('practiceForm').onsubmit=e=>{e.preventDefault();const n=Number($('duration').value);if(!Number.isFinite(n)||n<1||n>300)return alert('Introducí una duración entre 1 y 300 minutos.');state.entries.push({id:`e${Date.now()}${Math.random().toString(36).slice(2,7)}`,created:new Date().toISOString(),date:$('practiceDate').value,minutes:n,kind:$('kind').value,topic:$('topic').value,confidence:Number($('confidence').value),newPhrases:Number($('newPhrases').value)||0,learned:$('learned').value.trim(),mistakes:$('mistakes').value.trim()});$('learned').value='';$('mistakes').value='';$('newPhrases').value=0;save();switchTab('historial');alert('¡Práctica guardada! Goed gedaan!')};
-$('islandForm').onsubmit=e=>{e.preventDefault();const name=$('islandName').value.trim();if(!name)return;state.islands.push({id:`i${Date.now()}`,name,description:$('islandDesc').value.trim(),level:0});$('islandName').value='';$('islandDesc').value='';save()};
+// Removed legacy island creation handler: the corresponding form no longer exists.
 const settingsForm=$('settingsForm');
 const settingsStatus=$('settingsSaveStatus');
 const settingsIds=['startDate','weeklyGoal','lessonMins','reviewMins'];
