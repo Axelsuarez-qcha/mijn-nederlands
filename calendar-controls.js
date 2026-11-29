@@ -20,7 +20,8 @@ function openDay(s){
  $('liveTimeField').hidden=!plan.liveScheduled;
  $('moveLiveField').hidden=!plan.liveScheduled;
  $('moveLiveDate').value='';
- $('moveLiveDate').min=new Date().toLocaleDateString('sv-SE');
+ $('moveLiveDate').min=todayISO();
+ $('moveLiveToday').hidden=!plan.liveScheduled||s<=todayISO();
 
  $('swapMessage').textContent='Islands y clases Live son actividades independientes.';
 }
@@ -33,15 +34,18 @@ $('saveDayTime').onclick=()=>{
  window.saveDayTime(selected,time,window.getDayPlan(selected).liveScheduled?liveTime:'');
  openDay(selected);$('swapMessage').textContent='Horarios guardados.';
 };
-$('moveLiveButton').onclick=()=>{
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function moveTo(target){
  if(!selected)return;
- const target=$('moveLiveDate').value;
- const result=window.moveLiveClass?.(selected,target);
+ const origin=selected;
+ const result=window.moveLiveClass?.(origin,target);
  if(result?.ok){
-  const origin=selected;openDay(target);
+  openDay(target);
   $('swapMessage').textContent='Clase Live movida de '+dayLabel(origin)+' a '+dayLabel(target)+'. Las Islands quedan igual.';
  }else $('swapMessage').textContent=result?.reason||'No se pudo mover la clase.';
-};
+}
+$('moveLiveButton').onclick=()=>moveTo($('moveLiveDate').value);
+$('moveLiveToday').onclick=()=>moveTo(todayISO());
 $('cancelDayEdit').onclick=()=>{$('dayEditor').hidden=true;selected=''};
 function reminderSave(){settings.enabled=$('reminderOn').checked;settings.time=$('reminderTime').value||'19:00';try{localStorage.setItem(K,JSON.stringify(settings))}catch(e){$('reminderInfo').textContent='No pude guardar el recordatorio.';return}
  $('reminderInfo').textContent=settings.enabled?'Aviso activado mientras Mijn Nederlands esté abierto. Para avisos garantizados con la app cerrada, usá el calendario.':'Avisos dentro de la aplicación desactivados.';
