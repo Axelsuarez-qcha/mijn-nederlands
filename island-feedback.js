@@ -42,7 +42,7 @@ function select(next,finished=false){
 $('fbIsland').onchange=e=>select(e.target.value);
 $('fbNotes').oninput=e=>{draft.notes=e.target.value;dirty=true;$('fbStatus').textContent='Cambios sin guardar'};
 $('fbSave').onclick=save;
-window.addEventListener('mijn:island-ended',e=>{const next=e.detail&&e.detail.islandId;if(!catalog.some(x=>x.id===next))return;select(next,true);if(!document.hidden)root.scrollIntoView({behavior:'smooth',block:'start'})});
+window.addEventListener('mijn:island-ended',e=>{const next=e.detail&&e.detail.islandId;if(!catalog.some(x=>x.id===next))return;select(next,true);if(!document.hidden&&!window.mijnPlaylistActive)root.scrollIntoView({behavior:'smooth',block:'start'})});
 window.addEventListener('pagehide',()=>{if(dirty)save()});
 select('i001');
 })();
