@@ -9,6 +9,17 @@ const style=document.createElement('style');style.textContent='.soundpanel{margi
 const root=document.createElement('div');root.className='soundpanel';root.innerHTML='<h3>🎧 Practicar con audio</h3><div class="soundrow"><label>Isla <select id="soundIsland"><option value="i001">001 · Presentación</option><option value="i002">002 · Llamadas</option><option value="i003">003 · Gimnasio</option></select></label></div><small id="soundNotice">Cargando reproductor…</small><audio id="soundAudio" controls preload="metadata"></audio><div class="soundrow"><label>Guardar MP3 en este celular <input id="soundFile" type="file" accept=".mp3,audio/mpeg"></label><button id="soundRemove" type="button">Quitar MP3</button></div><small>Los MP3 de GitHub se cargan solos; también podés guardar una copia privada en este dispositivo. La reproducción completa funciona con pantalla bloqueada según el reproductor de Android.</small><h4>Frases individuales</h4><div class="soundrow"><label>Repetir <select id="soundRepeat"><option>2</option><option>1</option><option>3</option></select></label><label>Pausa <select id="soundPause"><option>5</option><option>3</option><option>8</option></select> s</label><button id="soundPractice" type="button">Practicar todas</button><button id="soundStop" type="button">Detener</button></div><small id="soundProgress"></small><div id="soundLines"></div>';
 area.after(root);
 const $=id=>document.getElementById(id);let db,url,current='i001',token=0,delay=null,renderToken=0;
+let loadedIsland='i001';
+const audioPlayer=$('soundAudio');
+audioPlayer.addEventListener('ended',()=>{
+ const secs=Number(audioPlayer.duration);
+ if(!Number.isFinite(secs)||secs<=0)return;
+ if(typeof window.recordIslandPlayback==='function'){
+  const ok=window.recordIslandPlayback(loadedIsland,secs);
+  if(ok)$('soundNotice').textContent='¡Isla terminada! '+(Math.round(secs/6)/10)+' min registrados automáticamente.';
+ }
+});
+
 const remoteFiles={i001:'./Isla_001_Presentacion_2_repeticiones_5s.mp3',i002:'./Isla_002_Llamadas_2_repeticiones_5s.mp3',i003:'./Isla_003_Gimnasio_2_repeticiones_5s.mp3'};
 
 function open(){return new Promise((ok,no)=>{const r=indexedDB.open('mijn-nederlands-audios',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
@@ -19,7 +30,7 @@ async function show(){
  const d=data.find(x=>x[0]===selected);$('soundLines').replaceChildren();
  d[2].forEach((line,i)=>{const b=document.createElement('button');b.type='button';b.className='soundline';b.textContent=(i+1)+'. '+line;b.onclick=()=>speak(i,false);$('soundLines').appendChild(b)});
  if(url)URL.revokeObjectURL(url);url=null;
- const player=$('soundAudio');player.pause();player.removeAttribute('src');player.load();
+ const player=$('soundAudio');player.pause();loadedIsland=selected;player.removeAttribute('src');player.load();
  const src=remoteFiles[selected];
  function useHosted(){if(view!==renderToken)return;player.src=src;player.load();$('soundNotice').textContent='Audio disponible desde GitHub. Tocá reproducir.'}
  player.onerror=()=>{if(view!==renderToken)return;if(url){URL.revokeObjectURL(url);url=null;useHosted();return}$('soundNotice').textContent='No pude reproducir este archivo. Probá actualizar la página o abrir el MP3 directamente en GitHub.'};
