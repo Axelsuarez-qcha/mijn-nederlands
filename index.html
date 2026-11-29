@@ -39,7 +39,7 @@ function recordIslandPlayback(islandId,durationSeconds){
  confidence:3,newPhrases:0,learned:'Escuché la isla completa',mistakes:''});
  save();
  const next=previous+minutes;
- if(previous<target&&next>=target){
+ if(!isClass(today)&&previous<target&&next>=target){
   const toast=$('goalToast');toast.textContent='🎉 ¡Cumpliste tu objetivo de hoy! Podés seguir sumando minutos.';toast.hidden=false;
   clearTimeout(window._goalToastTimer);window._goalToastTimer=setTimeout(()=>toast.hidden=true,9000);
  }
