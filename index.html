@@ -29,7 +29,7 @@
  <div id="dayEditor" class="day-editor" hidden>
   <h3 id="editDayTitle">Editar día</h3>
   <p class="muted mini" id="editDayType"></p>
-  <label for="editDayTime">Horario de Islands (opcional)</label><input id="editDayTime" type="time"><div id="liveTimeField"><label for="editLiveTime">Horario de clase Live (opcional)</label><input id="editLiveTime" type="time"></div>
+  <label for="editDayTime">Horario de Islands (opcional)</label><input id="editDayTime" type="time"><div id="liveTimeField"><label for="editLiveTime">Horario de clase Live (opcional)</label><input id="editLiveTime" type="time"></div><div id="moveLiveField" style="margin-top:12px"><label for="moveLiveDate">Mover clase Live al día</label><input id="moveLiveDate" type="date"><button class="btn secondary" id="moveLiveButton" type="button" style="margin-top:8px">Mover clase Live</button></div>
   <div class="actions"><button class="btn" id="saveDayTime" type="button">Guardar horario</button><button class="btn ghost" id="cancelDayEdit" type="button">Cerrar</button></div>
   <p class="muted mini" id="swapMessage"></p>
  </div>
@@ -44,7 +44,7 @@
 <section id="islas" hidden><h2 class="sec-title">Mis Language Islands</h2><p class="muted mini">Elegí varias islas o dejá que la app recomiende cuáles repasar según tu progreso.</p><div id="compiledIslands" class="panel" style="margin:15px 0 20px"><h3>🎧 Sesión continua</h3><p class="muted mini">Elegí una duración y reproducí un audio sin cortes. Para compilados manuales o recomendados, aguardá a que se cargue el selector.</p><label for="fallbackDuration">Duración</label><select id="fallbackDuration"><option value="15">15 minutos</option><option value="30">30 minutos</option></select><audio id="fallbackAudio" controls preload="metadata" style="width:100%;margin-top:12px" src="./audio/bici-15min.mp3"></audio><p class="muted mini">Si no aparece el selector personalizado, este reproductor sigue disponible.</p></div><div id="islandList" hidden></div></section>
 <section id="live" hidden><h2 class="sec-title">Clases Live</h2><div id="liveWorkspace"></div></section><section id="historial" hidden><h2 class="sec-title">Historial</h2><div class="panel"><div id="historyList"></div><div class="actions"><button class="btn secondary" id="exportCSV" type="button">Exportar registro CSV</button></div></div></section>
 <section id="ajustes" hidden><h2 class="sec-title">Plan y respaldo</h2><div class="panel"><form id="settingsForm" class="formgrid"><div class="field"><label for="startDate">Fecha inicial de clases Live</label><input type="date" id="startDate"></div><div class="field"><label for="weeklyGoal">Meta semanal de referencia (min)</label><input type="number" min="30" max="900" id="weeklyGoal"></div><div class="field"><label for="lessonMins">Duración de clase (min)</label><input type="number" min="10" max="120" id="lessonMins"></div><div class="field"><label for="reviewMins">Islands diarias (minutos)</label><input type="number" min="0" max="60" id="reviewMins"></div><div class="field full"><p class="mini muted">Islands se practican todos los días. Las clases Live se programan cada dos días como actividad adicional; no reemplazan las Islands. Podés reservar horarios para ambas. Cambiar la fecha inicial modifica las próximas clases Live, sin borrar el historial.</p><button class="btn" type="submit">Guardar plan</button></div></form></div><h2 class="sec-title">Tus datos</h2><div class="panel"><p>Todo se guarda <strong>en este navegador y este dispositivo</strong>. No se envía a ningún servidor. Si borrás los datos del navegador o cambiás de dispositivo, podés perder el registro.</p><div class="notice">Hacé una copia de seguridad JSON regularmente. Para pasar tus datos a otro dispositivo, importá ese archivo.</div><div class="actions"><button class="btn secondary" id="exportJSON">Exportar respaldo JSON</button><button class="btn ghost" id="importButton">Importar respaldo</button><input id="importFile" type="file" accept="application/json,.json" class="sr"><button class="btn danger" id="clearData">Borrar registros</button></div></div></section>
-<p class="footer">Mijn Nederlands · Versión personal 3.9 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
+<p class="footer">Mijn Nederlands · Versión personal 4.0 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
 </main><div id="goalToast" class="goal-toast" role="status" aria-live="polite" hidden></div>
 <script>
 'use strict';
@@ -95,7 +95,33 @@ function load(){try{const p=JSON.parse(localStorage.getItem(KEY));if(!p||!Array.
 let state=load();const $=id=>document.getElementById(id);const save=()=>{localStorage.setItem(KEY,JSON.stringify(state));render()};const localISO=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const parseDay=s=>new Date(`${s}T12:00:00`);const addDays=(d,n)=>{let x=parseDay(d);x.setDate(x.getDate()+n);return localISO(x)};const dayDiff=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8)))/86400000);
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 function baseIsClass(s){const n=dayDiff(state.settings.start,s);return n>=0&&n%2===0}
-function isClass(s){return baseIsClass(s)}
+function isClass(s){
+ const moves=state.liveReschedules||{};
+ if(Object.values(moves).includes(s))return true;
+ if(moves[s])return false;
+ return baseIsClass(s);
+}
+window.moveLiveClass=(from,to)=>{
+ const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(parseDay(d).getTime())&&localISO(parseDay(d))===d;
+ if(!valid(from)||!valid(to))return {ok:false,reason:'Elegí una fecha válida.'};
+ if(!isClass(from))return {ok:false,reason:'El día de origen no tiene una clase Live programada.'};
+ if(from===to)return {ok:false,reason:'Elegí otro día para mover la clase.'};
+ if(to<localISO())return {ok:false,reason:'Elegí una fecha de hoy en adelante.'};
+ if(isClass(to))return {ok:false,reason:'Ese día ya tiene una clase Live programada. Elegí otro día.'};
+ const moves=state.liveReschedules||{};
+ const original=Object.keys(moves).find(key=>moves[key]===from)||from;
+ // Never change a class that was already completed on its scheduled day.
+ const completed=state.entries.filter(e=>e.date===from&&(e.kind==='Clase Live'||e.kind==='Clase guiada')).reduce((n,e)=>n+(Number(e.minutes)||0),0);
+ if(completed>=Number(state.settings.lessonMins||30))return {ok:false,reason:'La clase de origen ya está completada.'};
+ const time=state.scheduleOverrides?.[from]?.liveTime||'';
+ state.scheduleOverrides=state.scheduleOverrides||{};
+ state.scheduleOverrides[from]={...(state.scheduleOverrides[from]||{}),liveTime:''};
+ state.scheduleOverrides[to]={...(state.scheduleOverrides[to]||{}),liveTime:time};
+ if(original===to)delete moves[original];else moves[original]=to;
+ state.liveReschedules=moves;
+ save();
+ return {ok:true,from,to};
+};
 window.getDayPlan=date=>({date,type:'islands',liveScheduled:isClass(date),time:state.scheduleOverrides?.[date]?.time||'',liveTime:state.scheduleOverrides?.[date]?.liveTime||''});
 window.saveDayTime=(date,time,liveTime)=>{
  state.scheduleOverrides=state.scheduleOverrides||{};
@@ -148,6 +174,6 @@ function download(name,content,type){const blob=new Blob([content],{type}),a=doc
 $('exportJSON').onclick=()=>download('mijn-nederlands-respaldo-'+localISO()+'.json',JSON.stringify(state,null,2),'application/json');$('importButton').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(!p.settings||!Array.isArray(p.entries)||!Array.isArray(p.islands))throw Error('Estructura incorrecta');if(confirm('¿Reemplazar todos los datos actuales con este respaldo?')){state=p;save();alert('Respaldo importado')}}catch(err){alert('No pude leer el archivo de respaldo: '+err.message)}e.target.value=''};
 $('exportCSV').onclick=()=>{const cols=['date','minutes','kind','topic','confidence','newPhrases','learned','mistakes'];const quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"';download('mijn-nederlands-historial-'+localISO()+'.csv','\uFEFF'+[cols.join(','),...state.entries.map(e=>cols.map(k=>quote(e[k])).join(','))].join('\r\n'),'text/csv;charset=utf-8')};$('clearData').onclick=()=>{if(confirm('¿Borrar TODOS los registros de práctica? Las islas y el plan quedarán guardados.')){state.entries=[];save()}};
 let seconds=0,running=false,interval;function drawTimer(){$('timerDisplay').textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;$('timerButton').textContent=running?'Pausar':'Iniciar'}$('timerButton').onclick=()=>{running=!running;if(running){interval=setInterval(()=>{seconds++;drawTimer()},1000)}else clearInterval(interval);drawTimer()};$('timerReset').onclick=()=>{running=false;clearInterval(interval);seconds=0;drawTimer()};$('timerApply').onclick=()=>{if(seconds<30){alert('El temporizador todavía no llegó a 30 segundos.');return}$('duration').value=Math.max(1,Math.round(seconds/60));alert('Minutos cargados al formulario. Guardá la práctica cuando termines.')};render();
-</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script><script src="./audio-library.js?v=9"></script><script src="./island-feedback.js?v=4"></script><script src="./live-classes.js?v=2"></script><script src="./calendar-controls.js?v=2"></script><script>
+</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script><script src="./audio-library.js?v=9"></script><script src="./island-feedback.js?v=4"></script><script src="./live-classes.js?v=2"></script><script src="./calendar-controls.js?v=3"></script><script>
 (function(){const select=document.getElementById('fallbackDuration'),player=document.getElementById('fallbackAudio');if(select&&player)select.addEventListener('change',()=>{player.pause();player.src='./audio/bici-'+select.value+'min.mp3';player.load()});if(player)player.addEventListener('ended',()=>{if(typeof window.recordIslandPlayback==='function'&&Number.isFinite(player.duration))window.recordIslandPlayback('bike',player.duration)})})();
 </script><script src="./compiled-islands.js?v=2"></script></body></html>
