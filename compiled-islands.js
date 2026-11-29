@@ -57,7 +57,7 @@ function makeQueue(){
  }
  return result
 }
-function resetBuild(){if(building)return;audio.pause();audio.removeAttribute('src');audio.load();if(url){URL.revokeObjectURL(url);url=null}hasBuild=false;compiled=[];$('compileStatus').textContent=''}
+function resetBuild(){audio.pause();audio.removeAttribute('src');audio.load();if(url){URL.revokeObjectURL(url);url=null}hasBuild=false;compiled=[];$('compileStatus').textContent=''}
 function showChoices(){
  const node=$('compileChoices');node.replaceChildren();
  node.hidden=$('compileMode').value!=='manual';
