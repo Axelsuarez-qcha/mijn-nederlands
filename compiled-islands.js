@@ -13,7 +13,7 @@ let selected=new Set(prefs.selected);
 let queue=[],compiled=[],url=null,building=false,hasBuild=false;
 const styles=document.createElement('style');styles.textContent='.compile-panel{background:white;border:1px solid #dce7dc;border-radius:18px;padding:18px;margin:12px 0 20px}.compile-panel h3{margin:0 0 10px}.compile-panel p,.compile-panel small{color:#607166;font-size:13px}.compile-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.compile-grid label{display:flex;flex-direction:column;gap:5px}.compile-check{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid #e8eee8}.compile-check input{width:auto}.compile-check span{flex:1}.compile-panel button{font:inherit;border:1px solid #bdd4c5;border-radius:10px;padding:11px 14px;background:#edf5ee;color:#173b2c}.compile-panel button.primary{background:#1f7556;color:white}.compile-panel button:disabled{opacity:.5}.compile-panel audio{display:block;width:100%;margin-top:14px}.compile-queue{background:#f2f7f1;border-radius:12px;padding:12px;line-height:1.75;font-size:13px;white-space:pre-line}.compile-status{margin:10px 0;color:#25583f;font-size:13px;min-height:20px}.compile-panel .compile-hint{margin-bottom:0}@media(max-width:450px){.compile-grid{grid-template-columns:1fr}}';document.head.appendChild(styles);
 const panel=document.getElementById('compiledIslands')||document.createElement('section');panel.className='compile-panel';panel.id='compiledIslands';
-panel.innerHTML='<h3>🎧 Sesión continua</h3><p>Creá un solo audio con varias islas, para escucharlo sin cortes incluso cuando vas en bici. Elegí la selección manual o recomendada.</p><div class="compile-grid"><label for="compileMode">Selección<select id="compileMode"><option value="smart">Recomendada para mí</option><option value="manual">Manual · Elegir islas</option></select></label><label for="compileGoal">Duración objetivo<select id="compileGoal"><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option></select></label></div><div id="compileChoices"></div><div class="compile-queue" id="compileQueue"></div><div style="margin-top:13px"><button type="button" class="primary" id="compileBuild">Crear compilado</button></div><div class="compile-status" id="compileStatus" role="status" aria-live="polite"></div><audio id="compileAudio" controls preload="metadata"></audio><p class="compile-hint">La lista es orientativa hasta que se prepara el MP3. Reproducí desde el botón Play del audio cuando aparezca «Compilado listo». Si completás el compilado, sus minutos e islas se suman al historial.</p>';
+panel.innerHTML='<h3>🎧 Sesión continua</h3><p>Creá un solo audio con varias islas, para escucharlo sin cortes incluso cuando vas en bici. Elegí la selección manual o recomendada.</p><div class="compile-grid"><label for="compileMode">Selección<select id="compileMode"><option value="smart">Recomendada para mí</option><option value="manual">Manual · Elegir islas</option></select></label><label for="compileGoal">Duración objetivo<select id="compileGoal"><option value="5">5 minutos</option><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="20">20 minutos</option><option value="30">30 minutos</option><option value="45">45 minutos</option></select></label></div><div id="compileChoices"></div><div class="compile-queue" id="compileQueue"></div><div style="margin-top:13px"><button type="button" class="primary" id="compileBuild">Crear compilado</button></div><div class="compile-status" id="compileStatus" role="status" aria-live="polite"></div><audio id="compileAudio" controls preload="metadata"></audio><p class="compile-hint">Las islas sin MP3 normalizado todavía no se incluyen en el compilado. La lista es orientativa hasta que se prepara el MP3. Reproducí desde el botón Play del audio cuando aparezca «Compilado listo». Si completás el compilado, sus minutos e islas se suman al historial.</p>';
 const legacy=document.getElementById('bikeMode');if(legacy)legacy.remove();
 const sound=document.querySelector('.soundpanel');
 if(!panel.isConnected){if(sound)sound.before(panel);else section.appendChild(panel)}
@@ -41,7 +41,7 @@ function scores(){
  })
 }
 function makeQueue(){
- let candidates=scores();
+ let candidates=scores().filter(x=>Number.isFinite(DUR[x.id])&&FILES[x.id]);
  if($('compileMode').value==='manual')candidates=candidates.filter(x=>selected.has(x.id));
  else{
   const open=candidates.filter(x=>!x.mastery||x.elapsed>=21);
@@ -64,9 +64,9 @@ function showChoices(){
  if(node.hidden)return;
  for(const island of catalog){
   const label=document.createElement('label');label.className='compile-check';
-  const ck=document.createElement('input');ck.type='checkbox';ck.checked=selected.has(island.id);
+  const ck=document.createElement('input');ck.type='checkbox';ck.checked=selected.has(island.id)&&Boolean(FILES[island.id]);ck.disabled=!FILES[island.id];
   ck.onchange=()=>{ck.checked?selected.add(island.id):selected.delete(island.id);persist();preview()};
-  const span=document.createElement('span');span.textContent=island.name;
+  const span=document.createElement('span');span.textContent=island.name+(FILES[island.id]?'':' · MP3 pendiente');
   label.append(ck,span);node.appendChild(label)
  }
 }
