@@ -97,7 +97,15 @@ window.updateLiveRecord=(id,feedback,proposal)=>{const entry=state.entries.find(
 const defaultIslands=[{id:'i001',name:'001 · Presentación personal',description:'Origen, ciudad, trabajo y hobbies',level:0},{id:'i002',name:'002 · Llamadas telefónicas',description:'Citas, datos personales y pedir que repitan',level:0},{id:'i003',name:'003 · Gimnasio',description:'Máquinas, turnos, sets y pedir ayuda',level:0}];
 const defaults=()=>({version:2,settings:{start:'2026-11-30',weeklyGoal:130,lessonMins:30,reviewMins:7},islands:structuredClone(defaultIslands),entries:[]});
 function load(){try{const p=JSON.parse(localStorage.getItem(KEY));if(!p||!Array.isArray(p.entries)||!Array.isArray(p.islands)||!p.settings)return defaults();return p}catch(e){return defaults()}}
-let state=load();const $=id=>document.getElementById(id);const save=()=>{localStorage.setItem(KEY,JSON.stringify(state));render()};const localISO=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const parseDay=s=>new Date(`${s}T12:00:00`);const addDays=(d,n)=>{let x=parseDay(d);x.setDate(x.getDate()+n);return localISO(x)};const dayDiff=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8)))/86400000);
+let state=load();const $=id=>document.getElementById(id);
+const isValidCore=raw=>{try{const p=JSON.parse(raw);return !!p&&Array.isArray(p.entries)&&Array.isArray(p.islands)&&!!p.settings}catch{return false}};
+const save=()=>{
+ const next=JSON.stringify(state),prior=localStorage.getItem(KEY);
+ if(prior&&prior!==next&&isValidCore(prior)){
+  try{localStorage.setItem('mijn_nederlands_last_good_core_v1',prior)}catch{}
+ }
+ localStorage.setItem(KEY,next);render();
+};const localISO=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const parseDay=s=>new Date(`${s}T12:00:00`);const addDays=(d,n)=>{let x=parseDay(d);x.setDate(x.getDate()+n);return localISO(x)};const dayDiff=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8)))/86400000);
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 function baseIsClass(s){const n=dayDiff(state.settings.start,s);return n>=0&&n%2===0}
 function isClass(s){
