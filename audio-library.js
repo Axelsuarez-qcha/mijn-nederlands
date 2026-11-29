@@ -4,6 +4,7 @@ const data=[
 ['i002','Llamadas telefónicas',['Goedemorgen, ik bel omdat ik een vraag heb.','Mijn geboortedatum is eenentwintig juni negentienhonderdzesennegentig.','Mijn postcode is twee drie vijf twee, H L. Mijn huisnummer is één twee drie.','Laan van Ouderzorg, één twee drie.','Kunt u dat herhalen, alstublieft?','Kunt u iets langzamer praten, alstublieft?','Waarmee kan ik u helpen?','Ik zou graag een afspraak willen maken.','Heeft u verder nog vragen?','Nee hoor, dat was alles. Dank u wel. Fijne dag en tot ziens!']],
 ['i003','Gimnasio',['Moet je nog veel sets?','Kunnen we om de beurt?','Ik moet nog twee sets.','Dit is mijn laatste set.','Kun je me even spotten?','Kun je me even spotten bij het bankdrukken?','Gebruik je dit nog?','Hoeveel sets moet je nog?','Mag ik deze gebruiken als je klaar bent?','Ben je klaar met dit apparaat?']]
 ];
+window.mijnIslandPhrases=data.map(([id,name,lines])=>({id,name,lines}));
 const area=document.getElementById('islandList');if(!area)return;
 const style=document.createElement('style');style.textContent='.soundpanel{margin:18px 0;padding:16px;border:1px solid #dce7dc;border-radius:15px;background:#fff}.soundpanel audio{width:100%;margin:12px 0}.soundpanel .soundrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.soundpanel .soundrow>*{max-width:100%}.soundpanel button,.soundpanel select{padding:9px;border:1px solid #bdd4c5;border-radius:8px;background:#edf5ee;color:#153a2c;font:inherit}.soundpanel .soundline{display:block;width:100%;margin-top:5px;text-align:left;background:#fff;border:0;border-bottom:1px solid #e6eee6}.soundpanel small{color:#597064}';document.head.appendChild(style);
 const root=document.createElement('div');root.className='soundpanel';root.innerHTML='<h3>🎧 Practicar con audio</h3><div class="soundrow"><label>Isla <select id="soundIsland"><option value="i001">001 · Presentación</option><option value="i002">002 · Llamadas</option><option value="i003">003 · Gimnasio</option></select></label></div><small id="soundNotice">Cargando reproductor…</small><audio id="soundAudio" controls preload="metadata"></audio><div class="soundrow"><label>Guardar MP3 en este celular <input id="soundFile" type="file" accept=".mp3,audio/mpeg"></label><button id="soundRemove" type="button">Quitar MP3</button></div><small>Los MP3 de GitHub se cargan solos; también podés guardar una copia privada en este dispositivo. La reproducción completa funciona con pantalla bloqueada según el reproductor de Android.</small><h4>Frases individuales</h4><div class="soundrow"><label>Repetir <select id="soundRepeat"><option>2</option><option>1</option><option>3</option></select></label><label>Pausa <select id="soundPause"><option>5</option><option>3</option><option>8</option></select> s</label><button id="soundPractice" type="button">Practicar todas</button><button id="soundStop" type="button">Detener</button></div><small id="soundProgress"></small><div id="soundLines"></div>';
@@ -16,7 +17,10 @@ audioPlayer.addEventListener('ended',()=>{
  if(!Number.isFinite(secs)||secs<=0)return;
  if(typeof window.recordIslandPlayback==='function'){
   const ok=window.recordIslandPlayback(loadedIsland,secs);
-  if(ok)$('soundNotice').textContent='¡Isla terminada! '+(Math.round(secs/6)/10)+' min registrados automáticamente.';
+  if(ok){
+   $('soundNotice').textContent='¡Isla terminada! '+(Math.round(secs/6)/10)+' min registrados automáticamente.';
+   window.dispatchEvent(new CustomEvent('mijn:island-ended',{detail:{islandId:loadedIsland,seconds:secs}}));
+  }
  }
 });
 
