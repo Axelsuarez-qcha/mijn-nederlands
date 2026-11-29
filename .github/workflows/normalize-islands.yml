@@ -1,0 +1,37 @@
+name: Normalize island tracks for custom compilations
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/normalize-islands.yml'
+      - 'Isla_001_Presentacion_2_repeticiones_5s.mp3'
+      - 'Isla_002_Llamadas_2_repeticiones_5s.mp3'
+      - 'Isla_003_Gimnasio_2_repeticiones_5s.mp3'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Convert all islands to matching MP3 frames
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audio/normalized
+          ffmpeg -nostdin -hide_banner -loglevel error -y -i Isla_001_Presentacion_2_repeticiones_5s.mp3 -map 0:a:0 -ar 22050 -ac 1 -c:a libmp3lame -b:a 128k -write_xing 0 -id3v2_version 0 -map_metadata -1 audio/normalized/i001.mp3
+          ffmpeg -nostdin -hide_banner -loglevel error -y -i Isla_002_Llamadas_2_repeticiones_5s.mp3 -map 0:a:0 -ar 22050 -ac 1 -c:a libmp3lame -b:a 128k -write_xing 0 -id3v2_version 0 -map_metadata -1 audio/normalized/i002.mp3
+          ffmpeg -nostdin -hide_banner -loglevel error -y -i Isla_003_Gimnasio_2_repeticiones_5s.mp3 -map 0:a:0 -ar 22050 -ac 1 -c:a libmp3lame -b:a 128k -write_xing 0 -id3v2_version 0 -map_metadata -1 audio/normalized/i003.mp3
+      - name: Publish normalized files
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/normalized/
+          if ! git diff --cached --quiet; then
+            git commit -m "Normalize island MP3s for continuous customizable playback"
+            git push
+          fi
