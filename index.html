@@ -49,7 +49,7 @@
 <p class="muted mini" id="safetyLast">Preparando protección de datos…</p>
 <label for="safetyVersions">Recuperar copia local anterior</label><select id="safetyVersions"></select>
 <div class="actions"><button class="btn secondary" id="safetyRecover" type="button" disabled>Recuperar copia seleccionada</button></div><p class="mini muted" role="status" id="safetyStatus"></p></div><h2 class="sec-title">Tus datos</h2><div class="panel"><p>Todo se guarda en este navegador y dispositivo. Las actualizaciones del código no deberían borrar esos datos. Las copias locales también pueden desaparecer si borrás los datos de Chrome; por eso descargá una copia completa en tu teléfono o Drive.</p><div class="notice">Hacé una copia de seguridad JSON regularmente. Para pasar tus datos a otro dispositivo, importá ese archivo.</div><div class="actions"><button class="btn secondary" id="exportJSON">Exportar historial (formato anterior)</button><button class="btn ghost" id="importButton">Importar respaldo</button><input id="importFile" type="file" accept="application/json,.json" class="sr"><button class="btn danger" id="clearData">Borrar registros</button></div></div></section>
-<p class="footer">Mijn Nederlands · Versión personal 4.6 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
+<p class="footer">Mijn Nederlands · Versión personal 4.7 · Sin cuenta ni conexión · Diseñado para práctica sostenible</p>
 </main><div id="goalToast" class="goal-toast" role="status" aria-live="polite" hidden></div>
 <script>
 'use strict';
@@ -190,37 +190,67 @@ function render(){
  const chosen=$('topic').value;$('topic').innerHTML='<option value="General">General / sin isla</option>'+state.islands.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');if([...$('topic').options].some(o=>o.value===chosen))$('topic').value=chosen;
 const levels=['Nuevo','Reconozco','Repito','Respondo','Espontáneo'];$('islandList').innerHTML=state.islands.map(i=>`<div class="island"><div class="islandhead"><div><div class="kicker">Language Island</div><h3>${esc(i.name)}</h3><div class="muted mini">${esc(i.description)}</div></div><span class="pill">${esc(levels[i.level]||levels[0])}</span></div><div class="levels" role="group" aria-label="Dominio de ${esc(i.name)}">${levels.map((l,n)=>`<button data-island="${esc(i.id)}" data-level="${n}" class="${i.level===n?'selected':''}" type="button" title="${esc(l)}">${n} · ${esc(l)}</button>`).join('')}</div></div>`).join('');document.querySelectorAll('[data-island]').forEach(b=>b.onclick=()=>{const i=state.islands.find(x=>x.id===b.dataset.island);if(i){i.level=+b.dataset.level;save()}});
 const sorted=[...state.entries].sort((a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created));$('historyList').innerHTML=sorted.length?sorted.map(e=>`<div class="entry"><div class="entryhead"><div><strong>${esc(e.kind)}</strong> <span class="pill">${fmtMinutes(e.minutes)} min</span><div class="mini muted">${esc(e.date)} · ${esc(state.islands.find(i=>i.id===e.topic)?.name||e.topic||'General')} · Confianza ${e.confidence}/5 · ${e.newPhrases||0} frases</div></div><button class="btn danger" type="button" data-delete="${esc(e.id)}" aria-label="Eliminar registro">×</button></div>${e.learned?`<p><strong>Aprendí:</strong> ${esc(e.learned)}</p>`:''}${e.mistakes?`<p class="muted"><strong>Para repasar:</strong> ${esc(e.mistakes)}</p>`:''}</div>`).join(''):'<div class="empty">Todavía no registraste prácticas. Empezá con una clase o un repaso corto.</div>';document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('¿Eliminar esta práctica?')){state.entries=state.entries.filter(x=>x.id!==b.dataset.delete);save()}});
-if(!document.getElementById('settingsForm').dataset.editing){
- $('startDate').value=state.settings.start;
- $('weeklyGoal').value=state.settings.weeklyGoal;
- $('lessonMins').value=state.settings.lessonMins;
- $('reviewMins').value=state.settings.reviewMins;
-}
+// Settings inputs are intentionally never changed by render().
 }
 $('practiceDate').value=localISO();$('duration').value=isClass(localISO())?30:7;$('kind').value=isClass(localISO())?'Clase guiada':'Repaso breve';
 $('practiceForm').onsubmit=e=>{e.preventDefault();const n=Number($('duration').value);if(!Number.isFinite(n)||n<1||n>300)return alert('Introducí una duración entre 1 y 300 minutos.');state.entries.push({id:`e${Date.now()}${Math.random().toString(36).slice(2,7)}`,created:new Date().toISOString(),date:$('practiceDate').value,minutes:n,kind:$('kind').value,topic:$('topic').value,confidence:Number($('confidence').value),newPhrases:Number($('newPhrases').value)||0,learned:$('learned').value.trim(),mistakes:$('mistakes').value.trim()});$('learned').value='';$('mistakes').value='';$('newPhrases').value=0;save();switchTab('historial');alert('¡Práctica guardada! Goed gedaan!')};
 $('islandForm').onsubmit=e=>{e.preventDefault();const name=$('islandName').value.trim();if(!name)return;state.islands.push({id:`i${Date.now()}`,name,description:$('islandDesc').value.trim(),level:0});$('islandName').value='';$('islandDesc').value='';save()};
 const settingsForm=$('settingsForm');
-settingsForm.addEventListener('input',()=>{settingsForm.dataset.editing='true';const notice=$('settingsSaveStatus');if(notice)notice.textContent='Cambios sin guardar';});
+const settingsStatus=$('settingsSaveStatus');
+const settingsIds=['startDate','weeklyGoal','lessonMins','reviewMins'];
+function loadSettingsInputs(){
+ $('startDate').value=state.settings.start||'';
+ $('weeklyGoal').value=String(state.settings.weeklyGoal??130);
+ $('lessonMins').value=String(state.settings.lessonMins??30);
+ $('reviewMins').value=String(state.settings.reviewMins??7);
+}
+loadSettingsInputs();
+settingsForm.addEventListener('input',()=>{
+ settingsStatus.textContent='Cambios sin guardar';
+});
+settingsForm.addEventListener('change',()=>{
+ settingsStatus.textContent='Cambios sin guardar';
+});
 settingsForm.onsubmit=e=>{
  e.preventDefault();
- const start=$('startDate').value,weeklyGoal=Number($('weeklyGoal').value),
- lessonMins=Number($('lessonMins').value),reviewMins=Number($('reviewMins').value);
- const validDate=/^\d{4}-\d{2}-\d{2}$/.test(start);
- if(!validDate||![weeklyGoal,lessonMins,reviewMins].every(Number.isFinite)||weeklyGoal<30||weeklyGoal>900||lessonMins<10||lessonMins>120||reviewMins<0||reviewMins>60){
-  $('settingsSaveStatus').textContent='Revisá los valores antes de guardar.';return;
+ const fields=settingsIds.map(id=>$(id));
+ if(fields.some(input=>!input.checkValidity()||input.value.trim()==='')){
+  settingsStatus.textContent='Revisá los valores marcados: no se pudo guardar.';
+  fields.find(input=>!input.checkValidity()||input.value.trim()==='')?.reportValidity();
+  return;
  }
- const previous=structuredClone(state.settings);
- state.settings={...state.settings,start,weeklyGoal,lessonMins,reviewMins};
+ const next={
+  ...state.settings,
+  start:$('startDate').value,
+  weeklyGoal:Number($('weeklyGoal').value),
+  lessonMins:Number($('lessonMins').value),
+  reviewMins:Number($('reviewMins').value)
+ };
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(next.start)||
+ !Number.isInteger(next.weeklyGoal)||!Number.isInteger(next.lessonMins)||!Number.isInteger(next.reviewMins)||
+ next.weeklyGoal<30||next.weeklyGoal>900||next.lessonMins<10||next.lessonMins>120||next.reviewMins<0||next.reviewMins>60){
+  settingsStatus.textContent='Revisá las fechas y los minutos. No se guardó ningún cambio.';
+  return;
+ }
+ const previous=state.settings;
+ const before=localStorage.getItem(KEY);
  try{
-  save();
-  const persisted=JSON.parse(localStorage.getItem(KEY)||'{}').settings||{};
-  if(persisted.start!==start||persisted.weeklyGoal!==weeklyGoal||persisted.lessonMins!==lessonMins||persisted.reviewMins!==reviewMins)throw Error('No se pudieron verificar los valores guardados.');
-  delete settingsForm.dataset.editing;
-  $('settingsSaveStatus').textContent='✓ Preferencias guardadas: '+reviewMins+' min de Islands diarias y '+lessonMins+' min por clase Live.';
+  // Write the complete existing state, preserving all history and calendar data.
+  state.settings=next;
+  localStorage.setItem(KEY,JSON.stringify(state));
+  const result=JSON.parse(localStorage.getItem(KEY)||'{}');
+  if(JSON.stringify(result.settings)!==JSON.stringify(next)){
+   throw Error('El navegador no confirmó los valores guardados.');
+  }
+  if(before&&before!==JSON.stringify(state)&&isValidCore(before)){
+   try{localStorage.setItem('mijn_nederlands_last_good_core_v1',before)}catch{}
+  }
+  render();
+  settingsStatus.textContent='✓ Guardado y comprobado: Islands '+next.reviewMins+' min diarios, Live '+next.lessonMins+' min, meta semanal '+next.weeklyGoal+' min.';
  }catch(err){
   state.settings=previous;
-  $('settingsSaveStatus').textContent='No se pudo guardar: '+err.message;
+  if(before!==null){try{localStorage.setItem(KEY,before)}catch{}}
+  settingsStatus.textContent='Error: no se pudieron guardar los minutos. '+err.message;
  }
 };
 function download(name,content,type){const blob=new Blob([content],{type}),a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
