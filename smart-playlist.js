@@ -73,15 +73,28 @@ function preview(){
  $('playlistQueue').textContent=names.length?names.join('  ·  '):'Elegí por lo menos una isla.';
  $('playlistStatus').textContent=$('playlistMode').value==='smart'?'Lista ordenada según dificultad, novedad y última práctica.':'Lista con las islas seleccionadas.'
 }
-async function playAt(k){
+function playAt(k){
  if(!running||k>=queue.length){finish();return}
  index=k;const t=token;transition=true;
  const id=queue[index],x=entries.find(x=>x.id===id);
  $('playlistStatus').textContent='Reproduciendo '+(index+1)+'/'+queue.length+': '+x.name;
- try{await window.playIslandById(id);if(t!==token)return;transition=false}
- catch(e){if(t!==token)return;running=false;transition=false;window.mijnPlaylistActive=false;$('playlistStatus').textContent='No pude iniciar el siguiente audio ('+e.message+'). Tocá Reproducir para reintentar.'}
+ try{
+  // Start immediately from the previous audio's ended event.
+  const playback=window.playHostedIslandInstantly(id);
+  transition=false;
+  Promise.resolve(playback).catch(err=>{
+   if(t!==token||!running)return;
+   running=false;window.mijnPlaylistActive=false;
+   $('playlistStatus').textContent='Chrome bloqueó el siguiente audio: '+err.message+'. Tocá Reproducir para reanudar.';
+  });
+ }catch(e){
+  if(t!==token)return;
+  running=false;transition=false;window.mijnPlaylistActive=false;
+  $('playlistStatus').textContent='No pude reproducir la isla: '+e.message;
+ }
 }
 function finish(){
+ document.getElementById('soundAudio')?.pause();
  running=false;window.mijnPlaylistActive=false;transition=false;
  $('playlistStatus').textContent='Sesión terminada · '+Math.round(playedSeconds/6)/10+' minutos escuchados y registrados.';
 }
