@@ -23,6 +23,8 @@ jobs:
           done
       - name: Validate dictionary evidence model
         run: node tests/dictionary.test.js
+      - name: Validate Claude Island import
+        run: node tests/claude-import.test.js
       - name: Validate premium Home preserves controls
         run: |
           node <<'NODE'
@@ -65,7 +67,8 @@ jobs:
             settingsForm:'id="settingsForm"',
             islandPlayer:'id="compiledIslands"',
             liveWorkspace:'id="liveWorkspace"',
-            dictionary:'id="dictionaryWorkspace"'
+            dictionary:'id="dictionaryWorkspace"',
+            claudeImporter:'id="claudeImportWorkspace"'
           })){
             if(!html.includes(needle))throw Error('Missing '+name);
           }

@@ -7,11 +7,29 @@ const data=[
 ["i005","Mijn weekend",["Heel relaxed. Ik heb lekker kunnen uitrusten.","We hebben wat klusjes in huis gedaan en lekker uitgerust.","We zijn bij vrienden gaan eten.","Mijn schoonzus kwam met de kinderen eten.","We zijn bij een Italiaans restaurant gaan eten.","We zijn naar het strand gegaan, want het was heerlijk weer.","Ik heb met een vriend naar een wedstrijd van onze favoriete club gekeken.","We zijn in Den Haag wezen shoppen.","Zondag regende het flink, dus zijn we thuisgebleven.","Zondag ben ik in het park gaan hardlopen."]],
 ["i006","Voetbal · Scheids en tegenstanders",["Sorry, scheids, ik ging voor de bal.","Het was geen opzet.","Dat was echt buitenspel.","Scheids, dat is toch geel?","Volgens mij was dat een overtreding.","Ik raakte gewoon de bal.","Hij raakt me niet eens!","Hij raakt de bal niet eens!","Rustig aan, man.","Het is maar een wedstrijd.","Gaat het?"]]
 ];
+const CUSTOM_KEY='mijn_nederlands_imported_islands_v1';
+let customIslands=[];
+try{
+ const parsed=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');
+ if(Array.isArray(parsed))customIslands=parsed.filter(x=>x&&/^custom-[a-z0-9-]{8,80}$/.test(x.id)&&typeof x.name==='string'&&x.name.trim()&&Array.isArray(x.phrases)&&x.phrases.length>0&&x.phrases.length<=40&&x.phrases.every(p=>p&&typeof p.nl==='string'&&p.nl.trim().length>0&&p.nl.length<=300));
+}catch(e){console.warn('Imported islands unavailable:',e)}
+const existing=new Set(data.map(x=>x[0]));
+for(const x of customIslands){
+ if(existing.has(x.id))continue;
+ existing.add(x.id);
+ data.push([x.id,x.name,x.phrases.map(p=>p.nl)]);
+}
 window.mijnIslandPhrases=data.map(([id,name,lines])=>({id,name,lines}));
 const area=document.getElementById('islandList');if(!area)return;
 const style=document.createElement('style');style.textContent='.soundpanel{margin:18px 0;padding:16px;border:1px solid #dce7dc;border-radius:15px;background:#fff}.soundpanel audio{width:100%;margin:12px 0}.soundpanel .soundrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.soundpanel .soundrow>*{max-width:100%}.soundpanel button,.soundpanel select{padding:9px;border:1px solid #bdd4c5;border-radius:8px;background:#edf5ee;color:#153a2c;font:inherit}.soundpanel .soundline{display:block;width:100%;margin-top:5px;text-align:left;background:#fff;border:0;border-bottom:1px solid #e6eee6}.soundpanel small{color:#597064}';document.head.appendChild(style);
 const root=document.createElement('div');root.className='soundpanel';root.innerHTML='<h3>🎧 Practicar con audio</h3><div class="soundrow"><label>Isla <select id="soundIsland"><option value="i001">001 · Presentación</option><option value="i002">002 · Llamadas</option><option value="i003">003 · Gimnasio</option><option value="i004">004 · Uit eten</option><option value="i005">005 · Mijn weekend</option><option value="i006">006 · Voetbal · Scheids en tegenstanders</option></select></label></div><small id="soundNotice">Cargando reproductor…</small><audio id="soundAudio" controls preload="metadata"></audio><div class="soundrow"><label>Guardar MP3 en este celular <input id="soundFile" type="file" accept=".mp3,audio/mpeg"></label><button id="soundRemove" type="button">Quitar MP3</button></div><small>Los MP3 de GitHub se cargan solos; también podés guardar una copia privada en este dispositivo. La reproducción completa funciona con pantalla bloqueada según el reproductor de Android.</small><h4>Frases individuales</h4><div class="soundrow"><label>Repetir <select id="soundRepeat"><option>2</option><option>1</option><option>3</option></select></label><label>Pausa <select id="soundPause"><option>5</option><option>3</option><option>8</option></select> s</label><button id="soundPractice" type="button">Practicar todas</button><button id="soundStop" type="button">Detener</button></div><small id="soundProgress"></small><div id="soundLines"></div>';
 area.after(root);
+const soundChoice=root.querySelector('#soundIsland');
+for(const island of customIslands){
+ if(!data.some(x=>x[0]===island.id)||[...soundChoice.options].some(o=>o.value===island.id))continue;
+ const opt=document.createElement('option');opt.value=island.id;opt.textContent=island.name+' · Claude';
+ soundChoice.appendChild(opt);
+}
 const $=id=>document.getElementById(id);let db,url,current='i001',token=0,delay=null,renderToken=0;
 let loadedIsland='i001';
 const audioPlayer=$('soundAudio');
@@ -39,7 +57,15 @@ async function show(){
  if(url)URL.revokeObjectURL(url);url=null;
  const player=$('soundAudio');player.pause();loadedIsland=selected;player.removeAttribute('src');player.load();
  const src=remoteFiles[selected];
- function useHosted(){if(view!==renderToken)return;player.src=src;player.load();$('soundNotice').textContent='Audio disponible desde GitHub. Tocá reproducir.'}
+ function useHosted(){
+  if(view!==renderToken)return;
+  if(!src){
+   player.removeAttribute('src');player.load();
+   $('soundNotice').textContent='Island importada: practicá con la voz del dispositivo o cargá un MP3. Para sumar minutos, completá «Practicar todas».';
+   return;
+  }
+  player.src=src;player.load();$('soundNotice').textContent='Audio disponible desde GitHub. Tocá reproducir.';
+ }
  player.onerror=()=>{if(view!==renderToken)return;if(url){URL.revokeObjectURL(url);url=null;useHosted();return}$('soundNotice').textContent='No pude reproducir este archivo. Probá actualizar la página o abrir el MP3 directamente en GitHub.'};
  try{
   const file=await store('readonly',selected);if(view!==renderToken)return;
@@ -47,7 +73,7 @@ async function show(){
  }catch(e){console.warn('No se pudo leer el audio local',e)}
  useHosted();
 }
-function speak(from,all){if(!('speechSynthesis' in window)){alert('La voz de Android no está disponible. Usá el reproductor MP3.');return}stop();$('soundAudio').pause();let i=from,n=0;const mine=token,lines=data.find(x=>x[0]===current)[2],count=Number($('soundRepeat').value),wait=Number($('soundPause').value)*1000;function next(){if(mine!==token)return;if(i>=lines.length){$('soundProgress').textContent='Práctica terminada';return}$('soundProgress').textContent='Frase '+(i+1)+'/'+lines.length+' · Repetición '+(n+1)+'/'+count;const u=new SpeechSynthesisUtterance(lines[i]);u.lang='nl-NL';u.rate=.88;const voices=speechSynthesis.getVoices();u.voice=voices.find(v=>v.lang.toLowerCase()==='nl-nl')||null;u.onend=()=>{if(mine!==token)return;n++;if(n>=count){n=0;i++;if(!all){$('soundProgress').textContent='Frase completada';return}}delay=setTimeout(next,wait)};u.onerror=()=>{$('soundProgress').textContent='No se pudo reproducir la voz. Revisá las voces de Android.'};speechSynthesis.speak(u)}next()}
+function speak(from,all){if(!('speechSynthesis' in window)){alert('La voz de Android no está disponible. Usá el reproductor MP3.');return}stop();$('soundAudio').pause();let i=from,n=0;const mine=token,lines=data.find(x=>x[0]===current)[2],count=Number($('soundRepeat').value),wait=Number($('soundPause').value)*1000,started=Date.now(),practicedId=current;function next(){if(mine!==token)return;if(i>=lines.length){$('soundProgress').textContent='Práctica terminada';if(all){const seconds=Math.max(1,(Date.now()-started)/1000);if(window.recordIslandPlayback?.(practicedId,seconds))window.dispatchEvent(new CustomEvent('mijn:island-ended',{detail:{islandId:practicedId,seconds}}));}return}$('soundProgress').textContent='Frase '+(i+1)+'/'+lines.length+' · Repetición '+(n+1)+'/'+count;const u=new SpeechSynthesisUtterance(lines[i]);u.lang='nl-NL';u.rate=.88;const voices=speechSynthesis.getVoices();u.voice=voices.find(v=>v.lang.toLowerCase()==='nl-nl')||null;u.onend=()=>{if(mine!==token)return;n++;if(n>=count){n=0;i++;if(!all){$('soundProgress').textContent='Frase completada';return}}delay=setTimeout(next,wait)};u.onerror=()=>{$('soundProgress').textContent='No se pudo reproducir la voz. Revisá las voces de Android.'};speechSynthesis.speak(u)}next()}
 window.playHostedIslandInstantly=islandId=>{
  const d=data.find(x=>x[0]===islandId);
  if(!d)throw Error('Isla no encontrada');
@@ -58,6 +84,7 @@ window.playHostedIslandInstantly=islandId=>{
  if(url){URL.revokeObjectURL(url);url=null}
  player.onerror=()=>$('soundNotice').textContent='Error al reproducir '+d[1]+'.';
  player.autoplay=true;
+ if(!remoteFiles[islandId])throw Error('Esta Island aún no tiene un MP3 continuo; usá práctica por frases.');
  player.src=remoteFiles[islandId];
  player.load();
  $('soundNotice').textContent='Reproduciendo '+d[1]+'…';
@@ -68,6 +95,7 @@ window.playIslandById=async islandId=>{
  if(!data.some(x=>x[0]===islandId))throw Error('Isla no encontrada');
  $('soundIsland').value=islandId;
  await show();
+ if(!audioPlayer.getAttribute('src'))throw Error('Esta Island requiere un MP3 para reproducción directa. Usá «Practicar todas» con voz del dispositivo.');
  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:data.find(x=>x[0]===islandId)[1],artist:'Mijn Nederlands',album:'Language Islands'})}catch{}}
  await audioPlayer.play();
 };

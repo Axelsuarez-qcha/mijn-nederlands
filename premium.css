@@ -334,3 +334,26 @@ section[hidden]{display:none!important}
  #ajustes #driveBackup .actions .btn,#ajustes #dataSafety .actions .btn,#ajustes .settings-data .actions .btn{flex-grow:1}
 }
 @media(prefers-reduced-motion:reduce){#ajustes #driveBackup button,#ajustes #dataSafety button{transition:none}}
+
+
+/* Claude Pro import — no API required */
+#frases #claudeImportWorkspace .claude-import-panel{background:#fff;border:1px solid #dfe8df;border-top:5px solid #a68fc6;border-radius:22px;box-shadow:var(--premium-shadow);padding:24px;margin:17px 0}
+#frases .claude-import-heading{display:flex;align-items:center;gap:12px;margin:0 0 15px}
+#frases .claude-import-mark{display:grid;place-items:center;flex:none;width:43px;height:43px;background:#f0eafa;border-radius:14px;color:#795c9b;font-size:23px}
+#frases .claude-import-heading h3{margin:0 0 3px;color:#1b4230;letter-spacing:-.03em;font-size:21px}
+#frases .claude-import-heading p{margin:0;color:#6b8171;font-size:12px;line-height:1.55}
+#frases .claude-import-panel label{display:block;color:#41654d;font-size:12px;font-weight:720;margin:12px 0 7px}
+#frases .claude-import-panel textarea{width:100%;max-width:100%;min-height:178px;padding:13px;border:1px solid #d8e6d9;border-radius:13px;color:#254836;background:#f7faf6;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical}
+#frases .claude-import-actions{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0}
+#frases .claude-import-actions button{padding:11px 15px;border:1px solid #d5e4d7;border-radius:12px;font-weight:720;background:#edf5ee;color:#256548;cursor:pointer}
+#frases .claude-import-actions .claude-import-main{background:#207451;color:white;border-color:#207451}
+#frases .claude-import-actions button:disabled{opacity:.5;cursor:not-allowed}
+#frases #claudeStatus{font-size:12px;color:#2c6548;min-height:17px;line-height:1.6}
+#frases .claude-import-preview{margin:12px 0;border:1px solid #e0e9df;border-radius:15px;background:#f8faf7;padding:15px}
+#frases .claude-import-preview h4{margin:0 0 6px;font-size:17px;color:#24513a}
+#frases .claude-import-preview p{font-size:12px;color:#657968;line-height:1.6}
+#frases .claude-import-preview ol{padding-left:22px;margin:12px 0 0}
+#frases .claude-import-preview li{margin:8px 0;font-size:12px;line-height:1.65;color:#385743}
+#frases .claude-import-warning{color:#a86a38!important;font-weight:730}
+#frases .claude-import-panel .phr-muted{font-size:12px;line-height:1.7;margin-top:12px}
+@media(max-width:670px){#frases #claudeImportWorkspace .claude-import-panel{padding:18px}#frases .claude-import-actions button{flex-grow:1}}
