@@ -30,7 +30,7 @@ function validate(raw){
   return {name,description,phrases};
  });
 }
-const createId=()=>{const r=crypto?.randomUUID?.().replace(/-/g,'')||Math.random().toString(36).slice(2)+Date.now().toString(36);return 'custom-'+r.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,40)};
+const createId=()=>{const r=window.crypto?.randomUUID?.().replace(/-/g,'')||Math.random().toString(36).slice(2)+Date.now().toString(36);return 'custom-'+r.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,40)};
 host.innerHTML='<div class="claude-import-panel"><div class="claude-import-heading"><span class="claude-import-mark" aria-hidden="true">✦</span><div><h3 id="claudeImportTitle">Importar Islands de Claude</h3><p id="claudeImportDesc"></p></div></div><div class="claude-import-actions"><button type="button" class="claude-import-main" id="claudeCopyInstruction">Copiar instrucciones para Claude</button></div><label for="claudeImportText" id="claudePasteLabel"></label><textarea id="claudeImportText" rows="8" spellcheck="false" placeholder=\'{"islands":[{"title":"Restaurant","description":"Situaciones cotidianas","phrases":[{"nl":"Mag ik de rekening, alsjeblieft?","translation":"¿Me traés la cuenta, por favor?"},{"nl":"Een koffie, graag.","translation":"Un café, por favor."}]}]}\'></textarea><div class="claude-import-actions"><button type="button" id="claudePreview">Revisar propuesta</button><button type="button" id="claudeConfirm" class="claude-import-main" disabled>Importar islas aprobadas</button></div><div id="claudeStatus" role="status" aria-live="polite"></div><div id="claudePreviewCards"></div><p id="claudeLimitations" class="phr-muted"></p></div>';
 const $=id=>document.getElementById(id);
 let pending=null,source='';
@@ -63,14 +63,14 @@ function refresh(){
 }
 function renderPreview(){
  const box=$('claudePreviewCards');box.replaceChildren();if(!pending)return;
- const existing=new Set(all().map(signature));
- const newItems=pending.filter(x=>!existing.has(signature(x)));
+ const prior=new Set(all().map(signature)),existing=new Set(prior);
+ const newItems=[];for(const item of pending){const sig=signature(item);if(existing.has(sig))continue;existing.add(sig);newItems.push(item)}
  const intro=document.createElement('p');intro.className='claude-import-status';intro.textContent=newItems.length+' '+T('islas nuevas listas; ','new Islands ready; ')+(pending.length-newItems.length)+' '+T('duplicadas omitidas.','duplicates skipped.');box.appendChild(intro);
  for(const item of pending){
   const card=document.createElement('article');card.className='claude-import-preview';
   const h=document.createElement('h4');h.textContent=item.name;card.appendChild(h);
   const desc=document.createElement('p');desc.textContent=item.description||'';card.appendChild(desc);
-  if(existing.has(signature(item))){const badge=document.createElement('p');badge.className='claude-import-warning';badge.textContent=T('Ya importada · se omitirá','Already imported · will be skipped');card.appendChild(badge)}
+  if(!newItems.includes(item)){const badge=document.createElement('p');badge.className='claude-import-warning';badge.textContent=T('Ya importada · se omitirá','Already imported · will be skipped');card.appendChild(badge)}
   const list=document.createElement('ol');
   for(const phrase of item.phrases){const li=document.createElement('li');const nl=document.createElement('strong');nl.textContent=phrase.nl;const tr=document.createElement('span');tr.textContent=' — '+phrase.translation;li.append(nl,tr);list.appendChild(li)}
   card.appendChild(list);box.appendChild(card);
