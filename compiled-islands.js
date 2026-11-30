@@ -1,6 +1,8 @@
 (()=>{
 'use strict';
-const catalog=window.mijnIslandPhrases||[];
+// Continuous audio compilation only supports Islands with verified hosted audio.
+// Imported Islands remain available in single-Island TTS/MP3 practice.
+const catalog=(window.mijnIslandPhrases||[]).filter(x=>/^i00[1-6]$/.test(x.id));
 const section=document.getElementById('islas');
 if(!section||!catalog.length)return;
 const PREF='mijn_nederlands_compiled_prefs_v1';
