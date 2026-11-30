@@ -174,6 +174,19 @@ rows.push(...[
  ['Otras secciones','Other sections'],
  ['Navegación principal','Main navigation']
 ]);
+rows.push(...[
+ ['TUS PASOS · TU PROGRESO','YOUR STEPS · YOUR PROGRESS'],
+ ['Cada práctica cuenta. Consultá tus sesiones anteriores y seguí cómo avanzás con el neerlandés.','Every practice counts. Review past sessions and follow your progress in Dutch.'],
+ ['ACTIVIDAD REGISTRADA','RECORDED ACTIVITY'],
+ ['Mis prácticas','My practice sessions'],
+ ['TU APRENDIZAJE · TUS REGLAS','YOUR LEARNING · YOUR RULES'],
+ ['Personalizá tu rutina, protegé tu progreso y mantené el control de tus datos.','Customize your routine, protect your progress, and stay in control of your data.'],
+ ['Tu rutina de aprendizaje','Your learning routine'],
+ ['Elegí tus objetivos y la duración de cada actividad.','Choose your goals and the duration of each activity.'],
+ ['Copias de seguridad','Backups'],
+ ['Tu progreso, siempre protegido.','Your progress, always protected.'],
+ ['Exportar, importar y administrar tu historial.','Export, import and manage your history.']
+]);
 const dictionary=new Map(rows);
 const originalTexts=new WeakMap(),originalAttrs=new WeakMap();
 let locale=localStorage.getItem(KEY)==='en'?'en':'es',scheduled=false;

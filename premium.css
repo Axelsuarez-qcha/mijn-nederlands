@@ -273,3 +273,64 @@ section[hidden]{display:none!important}
 }
 @media(min-width:671px){.mobile-tabbar,.mobile-more-menu{display:none!important}}
 @media(prefers-reduced-motion:reduce){#live .livepanel button,#frases .phr-panel button{transition:none}}
+
+
+/* Phase 4 — premium history timeline and safe, readable settings */
+#historial .history-panel,#ajustes .settings-plan,#ajustes #driveBackup,#ajustes #dataSafety,#ajustes .settings-data{
+ background:#fff;border:1px solid #dfe8df;border-radius:22px;box-shadow:var(--premium-shadow);padding:24px;
+}
+#historial .history-panel{position:relative;overflow:hidden}
+#historial .history-panel:before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#217551,#96c29b,#c9ad7e)}
+#historial .history-panel-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:14px}
+#historial .history-panel-top h3{margin:2px 0 0;font-size:21px;letter-spacing:-.04em;color:#1b4230}
+#historial .history-overline{font-size:10px;font-weight:800;letter-spacing:.13em;color:#648572}
+#historial .history-decoration{background:#e8f3e7;color:#26714f;border-radius:12px;padding:7px 12px;font-size:20px}
+#historial .entry{position:relative;margin:0 0 0 12px;padding:18px 0 18px 24px;border:0;border-left:2px solid #dce8dd}
+#historial .entry:before{content:"";position:absolute;top:24px;left:-7px;width:12px;height:12px;border-radius:50%;background:#3a9a69;border:2px solid #fff;box-shadow:0 0 0 2px #dce8dd}
+#historial .entry:last-child{padding-bottom:10px}
+#historial .entryhead{align-items:flex-start}
+#historial .entryhead strong{font-size:15px;color:#213f2e}
+#historial .entry .pill{background:#e7f2e6;color:#296447;border-radius:9px;font-weight:780}
+#historial .entry .mini{margin-top:7px;line-height:1.55;font-size:11px;color:#718577}
+#historial .entry p{color:#4a6654;font-size:13px;line-height:1.6;margin:11px 0 0}
+#historial .entry .btn.danger{background:#fff1ee;border:1px solid #f1d9d3;color:#b45446;padding:4px 10px;font-size:18px;line-height:1.1;border-radius:9px}
+#historial .history-actions{margin-top:21px;padding-top:18px;border-top:1px solid #e8eee8}
+#historial .empty{color:#718577;background:#f8faf6;border-radius:15px;border:1px dashed #dbe8da;margin-top:18px}
+#ajustes .settings-section-head{display:flex;align-items:center;gap:13px;margin:0 0 21px}
+#ajustes .settings-section-head h3{font-size:20px;letter-spacing:-.035em;color:#1c4230;margin:0 0 3px}
+#ajustes .settings-section-head p{margin:0}
+#ajustes .settings-mini-icon{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:13px;background:#e6f1e7;color:#317c56;font-size:23px}
+#ajustes .settings-plan{border-top:5px solid #347f5c}
+#ajustes .settings-plan .formgrid{gap:17px}
+#ajustes .settings-plan .field{gap:8px}
+#ajustes .settings-plan .field label{font-size:12px;color:#506c58;font-weight:740}
+#ajustes .settings-plan input{background:#f8faf7;border:1px solid #dae7db;min-height:44px;border-radius:12px;font-variant-numeric:tabular-nums}
+#ajustes .settings-plan .field.full{padding-top:6px;border-top:1px solid #e7eee6}
+#ajustes .settings-plan .field.full p{line-height:1.7;color:#657b6a}
+#ajustes .settings-plan .field.full .btn{min-width:160px}
+#ajustes .settings-group-title{margin:27px 2px 13px}
+#ajustes .settings-group-title h3{font-size:22px;line-height:1.2;letter-spacing:-.04em;margin:0 0 5px;color:#1b4230}
+#ajustes .settings-group-title p{margin:0}
+#ajustes #driveBackup{border-top:5px solid #7ea69b}
+#ajustes #dataSafety{border-top:5px solid #a1b99d;margin-top:16px}
+#ajustes #driveBackup h3,#ajustes #dataSafety h3{font-size:19px;color:#1c4530;letter-spacing:-.03em}
+#ajustes #driveBackup p,#ajustes #dataSafety p,#ajustes .settings-data p{font-size:13px;color:#677d6d;line-height:1.7}
+#ajustes #driveBackup label,#ajustes #dataSafety label{font-size:12px;font-weight:740;color:#496b55}
+#ajustes #driveBackup input,#ajustes #dataSafety select{background:#f8faf7;border:1px solid #dae6da;border-radius:12px;min-height:43px}
+#ajustes #driveBackup button,#ajustes #dataSafety button{border:1px solid #d1e2d4;border-radius:12px;font-weight:710;transition:background .15s,transform .15s}
+#ajustes #driveBackup button:hover,#ajustes #dataSafety button:hover{transform:translateY(-1px)}
+#ajustes #driveBackup details{background:#f7faf6;border:1px solid #e1ece0;border-radius:13px;padding:13px 15px;margin:13px 0}
+#ajustes #driveBackup summary{cursor:pointer;color:#285d42;font-weight:740}
+#ajustes #dataSafety .actions{gap:9px}
+#ajustes .settings-data{border-top:5px solid #d8c6a9}
+#ajustes .settings-data .notice{background:#f9f4e8;border-color:#ebe0c9;color:#766242;line-height:1.7}
+#ajustes .settings-data .btn.danger{background:#fff1ee;border:1px solid #f0d7d1;color:#a64b3c}
+#ajustes #settingsSaveStatus,#ajustes #safetyStatus,#ajustes #driveState{font-weight:620;line-height:1.6}
+@media(max-width:670px){
+ #historial .history-panel,#ajustes .settings-plan,#ajustes #driveBackup,#ajustes #dataSafety,#ajustes .settings-data{padding:18px}
+ #historial .entry{padding-left:17px}
+ #historial .entryhead strong{font-size:14px}
+ #ajustes .settings-plan .field.full .btn{width:100%}
+ #ajustes #driveBackup .actions .btn,#ajustes #dataSafety .actions .btn,#ajustes .settings-data .actions .btn{flex-grow:1}
+}
+@media(prefers-reduced-motion:reduce){#ajustes #driveBackup button,#ajustes #dataSafety button{transition:none}}
