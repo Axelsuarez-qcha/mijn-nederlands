@@ -166,6 +166,14 @@ rows.push(...[
  ['En práctica','Practicing'],
  ['Bien aprendido','Well learned']
 ]);
+rows.push(...[
+ ['HABLÁ · PRACTICÁ · MEJORÁ','SPEAK · PRACTICE · IMPROVE'],
+ ['Prepará tus conversaciones, registrá cada clase y organizá el feedback para seguir avanzando.','Prepare your conversations, log each class, and organize feedback to keep improving.'],
+ ['CAPTURÁ IDEAS · CREÁ ISLAS','CAPTURE IDEAS · CREATE ISLANDS'],
+ ['Más','More'],
+ ['Otras secciones','Other sections'],
+ ['Navegación principal','Main navigation']
+]);
 const dictionary=new Map(rows);
 const originalTexts=new WeakMap(),originalAttrs=new WeakMap();
 let locale=localStorage.getItem(KEY)==='en'?'en':'es',scheduled=false;
