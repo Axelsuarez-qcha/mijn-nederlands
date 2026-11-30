@@ -257,6 +257,7 @@ selector.addEventListener('change',()=>{
  locale=selector.value==='en'?'en':'es';
  try{localStorage.setItem(KEY,locale)}catch{}
  refresh();
+ window.dispatchEvent(new CustomEvent('mijn:languagechanged',{detail:{language:locale}}));
 });
 const observer=new MutationObserver(list=>{
  const roots=new Set();
