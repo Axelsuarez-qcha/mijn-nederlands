@@ -8,21 +8,34 @@ const $=id=>document.getElementById(id);
 $('liveGeneral').value=localStorage.getItem(K)||'';
 function saveGeneral(){try{localStorage.setItem(K,$('liveGeneral').value);$('livePlanStatus').textContent='Objetivos guardados'}catch(e){$('livePlanStatus').textContent='No pude guardar los objetivos: '+e.message}}
 function pending(){
+ const en=localStorage.getItem('mijn_nederlands_ui_language_v1')==='en';
  let feedback={};try{feedback=JSON.parse(localStorage.getItem(FK)||'{}')||{}}catch{}
  const islands=window.mijnIslandPhrases||[],sections=[];
  for(const isl of islands){
   const fb=feedback[isl.id]||{},ratings=fb.ratings||{},notes=(fb.notes||'').trim();
   const lines=isl.lines.map((s,i)=>({s,i})).filter(x=>ratings[x.i]==='practice');
   if(!lines.length&&!notes)continue;
-  const items=lines.map(x=>'- '+x.s+((fb.phraseNotes||{})[x.i]?' | Dificultad específica: '+fb.phraseNotes[x.i]:''));
-  sections.push('ISLA '+isl.name+'\n'+(items.length?items.join('\n'):'Sin frases pendientes marcadas.')+(notes?'\nObservaciones: '+notes:''));
+  const items=lines.map(x=>'- '+x.s+((fb.phraseNotes||{})[x.i]?(en?' | Specific difficulty: ':' | Dificultad específica: ')+fb.phraseNotes[x.i]:''));
+  sections.push((en?'ISLAND ':'ISLA ')+isl.name+'\n'+(items.length?items.join('\n'):(en?'No phrases marked for practice.':'Sin frases pendientes marcadas.'))+(notes?(en?'\nNotes: ':'\nObservaciones: ')+notes:''));
  }
- return sections.length?sections.join('\n\n'):'No hay frases marcadas como pendientes.';
+ return sections.length?sections.join('\n\n'):(en?'No phrases currently marked for practice.':'No hay frases marcadas como pendientes.');
 }
 function planPrompt(){
  const mins=Number($('liveDuration').value)||30;
  const logs=(window.getLiveRecords?.()||[]).filter(x=>x.liveFeedback||x.liveProposal).sort((a,b)=>b.created.localeCompare(a.created)).slice(0,2);
  const previous=logs.map(x=>'Sesión '+x.date+'\nFeedback: '+(x.liveFeedback||'')+'\nPropuesta: '+(x.liveProposal||'')).join('\n\n');
+ if(localStorage.getItem('mijn_nederlands_ui_language_v1')==='en'){
+  const recent=logs.map(x=>'Session '+x.date+'\nFeedback: '+(x.liveFeedback||'')+'\nNext steps: '+(x.liveProposal||'')).join('\n\n');
+  return ['I want to practice Dutch in ChatGPT Live voice mode for about '+mins+' minutes.',
+   'OVERALL GOALS:\n'+($('liveGeneral').value.trim()||'No overall goals added.'),
+   'PHRASES TO PRACTICE AND NOTES FROM ALL ISLANDS:\n'+pending(),
+   'FEEDBACK FROM RECENT CLASSES:\n'+(recent||'No post-class feedback has been saved yet.'),
+   'Prioritize my specific difficulties and phrases marked Practice. Do not review phrases I have already marked Fluent, although you can use them as context. Treat unrated phrases as not yet mastered.',
+   'Practice natural everyday Dutch as spoken in the Netherlands. Ask spontaneous questions, keep the conversation flowing without interrupting for every understandable mistake, and reserve grammar, pronunciation, vocabulary and confidence feedback for the end.',
+   'At the end, give specific feedback about improvements and mistakes and a NEXT CLASS PLAN. Separate those two sections so I can save them in Mijn Nederlands.'
+  ].join('\n\n')
+ }
+
  return ['Quiero hacer una clase de neerlandés en modo Voz (Live) de aproximadamente '+mins+' minutos.',
  'OBJETIVOS GENERALES:\n'+($('liveGeneral').value.trim()||'Sin objetivos añadidos.'),
  'FRASES PENDIENTES Y NOTAS DE TODAS LAS ISLAS:\n'+pending(),
@@ -39,7 +52,7 @@ async function copyText(s,target){
 $('liveSaveGeneral').onclick=saveGeneral;
 $('liveCopyPlan').onclick=()=>{saveGeneral();copyText(planPrompt(),'livePlanStatus')};
 $('liveSharePlan').onclick=async()=>{saveGeneral();if(navigator.share){try{await navigator.share({title:'Plan para mi clase Live',text:planPrompt()})}catch(e){if(e.name!=='AbortError')$('livePlanStatus').textContent='No se pudo compartir.'}}else copyText(planPrompt(),'livePlanStatus')};
-$('liveCopyReview').onclick=()=>copyText('Terminamos la clase de neerlandés. Generá una evaluación basada en lo que practicamos, sin inventar detalles. Usá dos secciones: 1) FEEDBACK: pronunciación, gramática, vocabulario, fluidez y errores prioritarios con ejemplos; 2) PRÓXIMA CLASE: objetivos y ejercicios concretos para una próxima sesión de 30 minutos. Quiero copiar ambas secciones a Mijn Nederlands.','liveReviewStatus');
+$('liveCopyReview').onclick=()=>copyText((localStorage.getItem('mijn_nederlands_ui_language_v1')==='en'?'We have finished the Dutch class. Give me an evaluation based only on what we practiced, without inventing details. Use two sections: 1) FEEDBACK: pronunciation, grammar, vocabulary, fluency, and priority mistakes with examples; 2) NEXT CLASS: concrete goals and exercises for a 30-minute follow-up session. I want to save both sections in Mijn Nederlands.':'Terminamos la clase de neerlandés. Generá una evaluación basada en lo que practicamos, sin inventar detalles. Usá dos secciones: 1) FEEDBACK: pronunciación, gramática, vocabulario, fluidez y errores prioritarios con ejemplos; 2) PRÓXIMA CLASE: objetivos y ejercicios concretos para una próxima sesión de 30 minutos. Quiero copiar ambas secciones a Mijn Nederlands.'),'liveReviewStatus');
 function getRecords(){return (window.getLiveRecords?.()||[]).slice().sort((a,b)=>(b.created||'').localeCompare(a.created||''))}
 function draw(preserve=true){
  const records=getRecords(),prev=$('liveRecordSelect').value;

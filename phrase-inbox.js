@@ -82,7 +82,36 @@ $('phraseArchive').onclick=()=>{
  if(persist()){redraw();$('exportStatus').textContent='Propuestas archivadas. Tu lista de pendientes quedó limpia.'}
  else{db.groups=original.groups;db.phrases=original.phrases;db.archives=original.archives}
 };
+function exportPromptEnglish(){
+ const parts=[
+ 'I am building new Language Islands for my personal Dutch learning app, Mijn Nederlands. These phrases were collected in Spanish, English, or a mixture of languages.',
+ 'INSTRUCTIONS FOR CHATGPT:',
+ '1. Translate each phrase into natural everyday Dutch as spoken in the Netherlands, preserving the original meaning and context.',
+ '2. Respect my proposed Island groups. If a group has fewer than ten phrases, suggest useful additions and clearly distinguish your suggestions from my original phrases.',
+ '3. UNGROUPED PHRASES have not been assigned to an Island yet. Suggest groupings but ask for my confirmation before assigning them.',
+ '4. Prioritize blocks of ten phrases for audio practice with repetition and pauses. If an Island contains more than ten phrases, suggest dividing it into blocks.',
+ '5. Before changing the GitHub repository, show me a proposed set of Island titles, Dutch translations, and sentence lists for review and approval.',
+ '6. Once I approve them, help add them to Mijn Nederlands (phrases, feedback, audio, and continuous sessions) without erasing any existing progress. Do not claim they have been added until they actually have.',
+ '7. This text is a manual export from my app. The app does not automatically sync or send data.',
+ '',
+ 'PROPOSED ISLANDS:'
+ ];
+ if(!db.groups.length)parts.push('(No groups created yet.)');
+ for(const g of db.groups){
+  parts.push('\nISLAND: '+g.name);
+  if(g.notes)parts.push('Goal/context: '+g.notes);
+  const items=db.phrases.filter(x=>x.groupId===g.id);
+  if(!items.length)parts.push('(No phrases yet)');
+  items.forEach((x,i)=>parts.push((i+1)+'. ['+x.language+'] '+x.text));
+ }
+ parts.push('\nUNGROUPED PHRASES:');
+ const loose=db.phrases.filter(x=>!x.groupId);
+ if(!loose.length)parts.push('(None)');
+ loose.forEach((x,i)=>parts.push((i+1)+'. ['+x.language+'] '+x.text));
+ return parts.join('\n')
+}
 function exportPrompt(){
+ if(localStorage.getItem('mijn_nederlands_ui_language_v1')==='en')return exportPromptEnglish();
  const parts=[
  'Estoy construyendo nuevas Language Islands para mi aplicación personal Mijn Nederlands. A continuación te paso frases que escribí en español, inglés o una mezcla de idiomas.',
  'INSTRUCCIONES PARA CHATGPT:',
@@ -114,5 +143,6 @@ $('phraseAddForm').onsubmit=e=>{e.preventDefault();const text=$('phraseText').va
 $('createGroup').onclick=()=>{const name=$('newGroupName').value.trim();if(!name){$('groupStatus').textContent='Ingresá un nombre para la isla.';return}if(db.groups.some(x=>x.name.toLowerCase()===name.toLowerCase())){$('groupStatus').textContent='Ya existe una isla con ese nombre.';return}const id=uid();db.groups.push({id,name,notes:$('newGroupNotes').value.trim()});if(persist()){$('newGroupName').value='';$('newGroupNotes').value='';$('groupStatus').textContent='Isla creada. Ya podés asignarle frases.';redraw();$('phraseGroup').value=id}};
 $('phraseCopy').onclick=async()=>{if(!db.phrases.length){$('exportStatus').textContent='Agregá por lo menos una frase antes de exportar.';return}try{await navigator.clipboard.writeText(exportPrompt());$('exportStatus').textContent='Texto copiado. Pegalo en un chat de Clases de holandés.'}catch{$('phrasePreview').value=exportPrompt();$('phrasePreview').focus();$('phrasePreview').select();$('exportStatus').textContent='No se pudo copiar automáticamente. Seleccioná y copiá el texto de la vista previa.'}};
 $('phraseShare').onclick=async()=>{if(!db.phrases.length){$('exportStatus').textContent='Agregá por lo menos una frase antes de compartir.';return}if(navigator.share){try{await navigator.share({title:'Nuevas Language Islands para ChatGPT',text:exportPrompt()});$('exportStatus').textContent='Elegí ChatGPT en el menú, si aparece.'}catch(e){if(e.name!=='AbortError')$('exportStatus').textContent='No se pudo compartir; probá Copiar todas las frases.'}}else $('phraseCopy').click()};
+window.addEventListener('mijn:languagechanged',()=>{$('phrasePreview').value=exportPrompt()});
 redraw();
 })();
