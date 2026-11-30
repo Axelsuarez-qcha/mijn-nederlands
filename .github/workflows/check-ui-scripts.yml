@@ -4,6 +4,7 @@ on:
     paths:
       - '*.js'
       - 'index.html'
+      - 'premium.css'
       - 'tests/**'
       - '.github/workflows/check-ui-scripts.yml'
   workflow_dispatch:
@@ -22,6 +23,22 @@ jobs:
           done
       - name: Validate dictionary evidence model
         run: node tests/dictionary.test.js
+      - name: Validate premium Home preserves controls
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const html=fs.readFileSync('index.html','utf8');
+          const css=fs.readFileSync('premium.css','utf8');
+          for(const id of ['totalMinutes','sessionCount','todayExercises','nextLabel','nextHeadline','dailyMinutes','dailyTarget','dailyMeter','dailyMessage','liveExtraToday','calendar','dayEditor','editDayTime','editLiveTime','moveLiveDate','moveLiveButton','moveLiveToday','saveDayTime','cancelDayEdit','saveReminder','exportCalendar','reminderTime','reminderOn','settingsForm']){
+            assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' must exist exactly once');
+          }
+          assert.ok(html.includes('premium.css?v=1'));
+          assert.ok(html.includes('class="dash-card home-progress"'));
+          assert.ok(html.includes('class="panel home-calendar"'));
+          assert.ok(css.includes('prefers-reduced-motion'));
+          console.log('Home layout integrity checks passed.');
+          NODE
+
       - name: Validate inline scripts and language control
         run: |
           node <<'NODE'
