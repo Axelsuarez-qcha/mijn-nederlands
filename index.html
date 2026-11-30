@@ -66,6 +66,7 @@ function recordIslandPlayback(islandId,durationSeconds){
  created:new Date().toISOString(),date:today,minutes,kind:'Audio / repetición',topic:islandId,
  confidence:3,newPhrases:0,learned:'Escuché la isla completa',mistakes:''});
  save();
+ window.dispatchEvent(new Event('mijn:dictionary-updated'));
  const next=previous+minutes;
  if(previous<target&&next>=target){
   const toast=$('goalToast');toast.textContent='🎉 ¡Cumpliste tu objetivo de hoy! Podés seguir sumando minutos.';toast.hidden=false;
@@ -91,7 +92,7 @@ function recordLiveClass(minutes){
  return {ok:true,id:entry.id,minutes:n,completedToday,required,target};
 }
 window.recordLiveClass=recordLiveClass;window.getLiveRecords=()=>state.entries.filter(e=>e.kind==='Clase Live');
-window.updateLiveRecord=(id,feedback,proposal)=>{const entry=state.entries.find(e=>e.id===id&&e.kind==='Clase Live');if(!entry)return false;entry.liveFeedback=String(feedback||'');entry.liveProposal=String(proposal||'');save();return true;};window.getLiveSchedule=()=>({today:localISO(),required:isClass(localISO()),target:Number(state.settings.lessonMins)||30});
+window.updateLiveRecord=(id,feedback,proposal)=>{const entry=state.entries.find(e=>e.id===id&&e.kind==='Clase Live');if(!entry)return false;entry.liveFeedback=String(feedback||'');entry.liveProposal=String(proposal||'');save();window.dispatchEvent(new Event('mijn:dictionary-updated'));return true;};window.getLiveSchedule=()=>({today:localISO(),required:isClass(localISO()),target:Number(state.settings.lessonMins)||30});
 
 
 const defaultIslands=[{id:'i001',name:'001 · Presentación personal',description:'Origen, ciudad, trabajo y hobbies',level:0},{id:'i002',name:'002 · Llamadas telefónicas',description:'Citas, datos personales y pedir que repitan',level:0},{id:'i003',name:'003 · Gimnasio',description:'Máquinas, turnos, sets y pedir ayuda',level:0},{"id":"i004","name":"004 · Uit eten","description":"Restaurantes y pedidos","level":0},{"id":"i005","name":"005 · Mijn weekend","description":"Contar el fin de semana","level":0},{"id":"i006","name":"006 · Voetbal","description":"Árbitro y adversarios","level":0}];
