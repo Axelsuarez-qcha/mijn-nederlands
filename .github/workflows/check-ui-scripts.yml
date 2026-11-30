@@ -32,10 +32,18 @@ jobs:
           for(const id of ['totalMinutes','sessionCount','todayExercises','nextLabel','nextHeadline','dailyMinutes','dailyTarget','dailyMeter','dailyMessage','liveExtraToday','calendar','dayEditor','editDayTime','editLiveTime','moveLiveDate','moveLiveButton','moveLiveToday','saveDayTime','cancelDayEdit','saveReminder','exportCalendar','reminderTime','reminderOn','settingsForm']){
             assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' must exist exactly once');
           }
-          assert.ok(html.includes('premium.css?v=2'));
+          assert.ok(html.includes('premium.css?v=3'));
           assert.ok(html.includes('class="dash-card home-progress"'));
           assert.ok(html.includes('class="panel home-calendar"'));
           assert.ok(css.includes('prefers-reduced-motion'));
+          for(const id of ['mobileMoreButton','mobileMoreMenu','liveWorkspace','phraseInbox']){
+            assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' must exist exactly once');
+          }
+          for(const tab of ['inicio','islas','diccionario','live','frases','historial','ajustes']){
+            assert.ok(html.includes('data-mobile-tab="'+tab+'"'),'Missing mobile destination '+tab);
+          }
+          assert.ok(css.includes('.mobile-tabbar'));
+          assert.ok(css.includes('.mobile-more-menu:not([hidden])'));
           console.log('Home layout integrity checks passed.');
           NODE
 
