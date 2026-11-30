@@ -120,6 +120,28 @@ rows.push(...[
 ['¿Eliminar esta frase?','Delete this phrase?'],
 ['¿Restaurar el respaldo? Antes se guardará una copia de los datos actuales. Se recargará la app.','Restore the backup? Your current data will be backed up first and the app will reload.']
 ]);
+rows.push(...[
+['Mijn Nederlands · Versión personal 4.9 · Sin cuenta ni conexión · Diseñado para práctica sostenible','Mijn Nederlands · Personal version 4.9 · No account required · Designed for consistent practice'],
+['Primero registrá una clase','Log a class first'],
+['¿Confirmás que terminaste una clase Live de','Do you confirm that you completed a Live class of'],
+['No se pudo guardar la evaluación.','Could not save your evaluation.'],
+['✓ Hecho','✓ Done'],
+['¿Eliminar esta práctica?','Delete this practice?'],
+['¿Borrar TODOS los registros de práctica? Las islas y el plan quedarán guardados.','Delete ALL practice records? Islands and settings will be kept.'],
+['¿Reemplazar todos los datos actuales con este respaldo?','Replace all your current data with this backup?'],
+['¿Mover esta clase?','Move this class?'],
+['¿Qué querés aprender a decir?','What would you like to learn to say?'],
+['Nombre de la isla','Island name'],
+['Objetivo/contexto de la isla','Island goal/context'],
+['¿Eliminar este grupo? Sus frases volverán a Frases sueltas.','Delete this group? Its phrases will become ungrouped.'],
+['¿Volver a agregar estas propuestas a la lista de pendientes? No se borrarán las que ya tenés.','Restore these proposals to your pending list? Existing proposals will be kept.'],
+['No hay propuestas para limpiar.','No proposals to clear.'],
+['¿Eliminar esta frase?','Delete this phrase?'],
+['¿Confirmás que terminaste una clase Live de 30 minutos?','Do you confirm you finished a 30-minute Live class?'],
+['Navegador no compatible','Browser not supported'],
+['Frase completada','Phrase completed'],
+['Práctica terminada','Practice completed']
+]);
 const dictionary=new Map(rows);
 const originalTexts=new WeakMap(),originalAttrs=new WeakMap();
 let locale=localStorage.getItem(KEY)==='en'?'en':'es',scheduled=false;
@@ -202,6 +224,7 @@ function translate(text){
  if(dictionary.has(text))return dictionary.get(text);
  let out=text;
  for(const [re,fn] of rules){const match=out.match(re);if(match)return fn(...match)}
+ if(/^\d{3} · /.test(text)){const label=text.slice(6);return text.slice(0,6)+(dictionary.get(label)||label)}
  const prefixes=[
  ['Clase Live adicional prevista: ','Additional Live class scheduled: '],
  ['Clase Live adicional: ','Additional Live class: '],
@@ -272,5 +295,9 @@ const observer=new MutationObserver(list=>{
 });
 observer.observe(document.body,{subtree:true,childList:true,characterData:true});
 refresh();
+const browserAlert=window.alert.bind(window),browserConfirm=window.confirm.bind(window),browserPrompt=window.prompt.bind(window);
+window.alert=function(message){return browserAlert(locale==='en'?translate(String(message)):message)};
+window.confirm=function(message){return browserConfirm(locale==='en'?translate(String(message)):message)};
+window.prompt=function(message,defaultValue){return browserPrompt(locale==='en'?translate(String(message)):message,defaultValue)};
 window.MijnLanguage={get:()=>locale,set:code=>{selector.value=code;selector.dispatchEvent(new Event('change'))}};
 })();
