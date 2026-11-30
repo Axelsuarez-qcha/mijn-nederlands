@@ -153,10 +153,11 @@ rows.push(...[
 ['Significado pendiente · ver contexto','Meaning not entered · see context']
 ]);
 rows.push(...[
- ['JOUW DAGELIJKSE ROUTINE','YOUR DAILY ROUTINE'],
+ ['TU RUTINA DIARIA','YOUR DAILY ROUTINE'],
  ['Un poco de neerlandés cada día, a tu ritmo.','A little Dutch every day, at your own pace.'],
  ['TU PROGRESO DE HOY',"TODAY'S PROGRESS"],
- ['Elke dag een beetje beter.','A little better every day.']
+ ['TU ESPACIO PARA APRENDER NEERLANDÉS','YOUR DUTCH LEARNING SPACE'],
+ ['Cada día, un poco mejor.','A little better every day.']
 ]);
 const dictionary=new Map(rows);
 const originalTexts=new WeakMap(),originalAttrs=new WeakMap();
