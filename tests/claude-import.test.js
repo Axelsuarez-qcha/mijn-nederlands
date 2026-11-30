@@ -5,7 +5,7 @@ const source=fs.readFileSync('claude-import.js','utf8');
 const begin=source.indexOf('const normalize=');
 const end=source.indexOf('const createId=',begin);
 assert.ok(begin>=0&&end>begin);
-const sandbox={String,JSON,Array,Set,Error,T:(es)=>es,en:()=>false};
+const sandbox={String,JSON,Array,Set,Error,MAX_ISLANDS:10,T:(es)=>es,en:()=>false};
 vm.runInNewContext(source.slice(begin,end)+'\n globalThis.validate=validate;globalThis.signature=signature;',sandbox);
 const example={islands:[{title:'En el supermercado',description:'Compras',phrases:[
  {nl:'Mag ik pinnen?',translation:'¿Puedo pagar con tarjeta?'},
