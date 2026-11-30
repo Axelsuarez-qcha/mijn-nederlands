@@ -142,6 +142,16 @@ rows.push(...[
 ['Frase completada','Phrase completed'],
 ['Práctica terminada','Practice completed']
 ]);
+rows.push(...[
+['Diccionario','Dictionary'],
+['Vocabulario adquirido a través de tus Islands y del feedback de las clases Live. Las islas nuevas aparecen aquí después de escucharlas.','Vocabulary learned from your Islands and feedback from Live classes. New Islands appear here after you have listened to them.'],
+['Términos descubiertos','Terms discovered'],
+['En aprendizaje','Still learning'],
+['Con buena evidencia','Strong evidence'],
+['Ver contexto y evidencia','View context and evidence'],
+['Guardar significado','Save meaning'],
+['Significado pendiente · ver contexto','Meaning not entered · see context']
+]);
 const dictionary=new Map(rows);
 const originalTexts=new WeakMap(),originalAttrs=new WeakMap();
 let locale=localStorage.getItem(KEY)==='en'?'en':'es',scheduled=false;
@@ -270,7 +280,7 @@ function walk(root){
  if(root.nodeType!==1)return;
  if(root.matches('script,style,noscript'))return;
  setAttrs(root);
- if(root.matches('input,textarea')||root.closest('.soundline,.phr-card p,.phr-group-title,.fbrow strong'))return;
+ if(root.matches('input,textarea')||root.closest('.soundline,.phr-card p,.phr-group-title,.fbrow strong,.vocab-dutch,.vocab-user-content,.vocab-meaning'))return;
  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  let n;while((n=w.nextNode())!==null)setText(n);
  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(setAttrs);

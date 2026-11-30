@@ -14,7 +14,7 @@ $('fbIsland').innerHTML=catalog.map(x=>'<option value="'+x.id+'">'+x.name+'</opt
 let id='i001',draft=null,dirty=false;
 function save(){
  data[id]={ratings:{...(draft.ratings||{})},phraseNotes:{...(draft.phraseNotes||{})},notes:draft.notes||'',updated:new Date().toISOString()};
- try{localStorage.setItem(K,JSON.stringify(data));dirty=false;$('fbStatus').textContent='Feedback guardado.'}catch(e){$('fbStatus').textContent='No pude guardar los cambios: '+e.message}
+ try{localStorage.setItem(K,JSON.stringify(data));dirty=false;window.dispatchEvent(new Event('mijn:dictionary-updated'));$('fbStatus').textContent='Feedback guardado.'}catch(e){$('fbStatus').textContent='No pude guardar los cambios: '+e.message}
 }
 function select(next,finished=false){
  if(dirty)save();id=next;
