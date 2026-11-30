@@ -4,6 +4,7 @@ on:
     paths:
       - '*.js'
       - 'index.html'
+      - 'tests/**'
       - '.github/workflows/check-ui-scripts.yml'
   workflow_dispatch:
 permissions:
@@ -19,6 +20,8 @@ jobs:
           for script in *.js; do
             node --check "$script"
           done
+      - name: Validate dictionary evidence model
+        run: node tests/dictionary.test.js
       - name: Validate inline scripts and language control
         run: |
           node <<'NODE'
@@ -30,7 +33,8 @@ jobs:
             i18nScript:'i18n.js?v=1',
             settingsForm:'id="settingsForm"',
             islandPlayer:'id="compiledIslands"',
-            liveWorkspace:'id="liveWorkspace"'
+            liveWorkspace:'id="liveWorkspace"',
+            dictionary:'id="dictionaryWorkspace"'
           })){
             if(!html.includes(needle))throw Error('Missing '+name);
           }
