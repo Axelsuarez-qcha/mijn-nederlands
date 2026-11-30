@@ -159,6 +159,13 @@ rows.push(...[
  ['TU ESPACIO PARA APRENDER NEERLANDÉS','YOUR DUTCH LEARNING SPACE'],
  ['Cada día, un poco mejor.','A little better every day.']
 ]);
+rows.push(...[
+ ['ESCUCHÁ · REPETÍ · APRENDÉ','LISTEN · REPEAT · LEARN'],
+ ['TU VOCABULARIO EN CRECIMIENTO','YOUR GROWING VOCABULARY'],
+ ['Por aprender','To learn'],
+ ['En práctica','Practicing'],
+ ['Bien aprendido','Well learned']
+]);
 const dictionary=new Map(rows);
 const originalTexts=new WeakMap(),originalAttrs=new WeakMap();
 let locale=localStorage.getItem(KEY)==='en'?'en':'es',scheduled=false;
