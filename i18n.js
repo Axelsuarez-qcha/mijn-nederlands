@@ -67,12 +67,65 @@ const rows=[
 ['Ej.: pedir que repitan más lento; ordenar palabras con omdat...','E.g. asking someone to repeat more slowly; word order with omdat...'],
 ['Nunca','Never']
 ];
+rows.push(...[
+['La lista es orientativa hasta que se prepara el audio. Reproducí desde el botón Play del audio cuando aparezca «Compilado listo». Si completás el compilado, sus minutos e islas se suman al historial.','The list is a preview until the audio is prepared. Press Play when you see “Compilation ready”. After playing it all, its minutes and Islands are added to your history.'],
+['Creá un solo audio con varias islas, para escucharlo sin cortes incluso cuando vas en bici. Elegí la selección manual o recomendada.','Create one audio track with multiple Islands for uninterrupted listening, even while cycling. Choose manual or recommended selection.'],
+['Recomendada para mí','Recommended for me'],['Manual · Elegir islas','Manual · Choose Islands'],['Duración objetivo','Target duration'],['Selección','Selection'],['Crear compilado','Build compilation'],
+['5 minutos','5 minutes'],['10 minutos','10 minutes'],['20 minutos','20 minutes'],['45 minutos','45 minutes'],['Objetivo semanal','Weekly goal'],
+['No se pudo reproducir este archivo. Probá actualizar la página o abrir el MP3 directamente en GitHub.','Could not play this file. Try refreshing the page or opening the MP3 directly on GitHub.'],
+['La voz de Android no está disponible. Usá el reproductor MP3.','Android voice is unavailable. Use the MP3 player.'],
+['Este navegador no permite guardar audios localmente.','This browser cannot save audio files locally.'],
+['Práctica individual por frase','Individual phrase practice'],
+['Todavía no registraste prácticas. Empezá con una clase o un repaso corto.','No practice recorded yet. Start with a class or a short review.'],
+['Aprendí:','Learned:'],['Para repasar:','To review:'],['Confianza','Confidence'],
+['✓ ¡Objetivo cumplido! Podés seguir sumando.','✓ Goal reached! You can keep practicing.'],
+['✓ Clase Live programada completada','✓ Scheduled Live class completed'],
+['Hoy no hay clase Live programada. Si hacés una, cuenta como actividad extra.','No Live class is scheduled today. Any session you complete counts as extra practice.'],
+['Sin clase Live programada hoy','No Live class scheduled today'],
+['Clase de conversación Live completada','Live conversation class completed'],
+['Escuché la isla completa','Listened to the full Island'],
+['Feedback y propuesta guardados en esta sesión.','Feedback and next steps saved for this session.'],
+['Feedback pendiente','Feedback pending'],['Con feedback','With feedback'],
+['Feedback:','Feedback:'],['Próxima clase:','Next class:'],['Todavía no guardado','Not yet saved'],
+['Todavía no hay evaluaciones posteriores guardadas.','No post-class feedback has been saved yet.'],
+['No hay frases marcadas como pendientes.','No phrases marked for practice.'],
+['No agregué objetivos generales.','No overall goals added.'],
+['No se pudo compartir; probá copiar.','Could not share; try copying.'],
+['No se pudo guardar la evaluación.','Could not save the feedback.'],
+['No pude guardar los objetivos:','Could not save goals:'],
+['No se pudo guardar la configuración.','Could not save settings.'],
+['No hay registros para mostrar.','No records to display.'],
+['Isla creada','Island created'],['Isla nueva','New Island'],
+['Guardar y cerrar','Save and close'],['Compartir','Share'],
+['1. Abrí','1. Open'],['y creá o seleccioná un proyecto personal.','and create or select a personal project.'],
+['2. En APIs y servicios, habilitá','2. Under APIs and Services, enable'],
+['Configurá la pantalla de consentimiento OAuth (usuario externo o interno, según tu cuenta) y agregá tu propia cuenta como usuario de prueba si corresponde.','Configure the OAuth consent screen (external or internal, depending on your account) and add your account as a test user if needed.'],
+['3. Creá un','3. Create a'],['de tipo','of type'],
+['En','Under'],['agregá exactamente','add exactly'],
+['(sin ruta y sin barra final).','(without a path or trailing slash).'],
+['4. Copiá el Client ID, pegalo abajo, guardá y elegí «Conectar Google Drive». Cuando Google lo solicite, aceptá el acceso limitado a archivos creados por la app.','4. Copy the Client ID, paste it below, save and select “Connect Google Drive”. When prompted, authorize limited access to files created by the app.'],
+['5. La primera conexión creará la carpeta','5. The first connection creates the folder'],
+['Podés moverla a tu carpeta actual de respaldos desde Google Drive.','You can move it to your existing backup folder in Google Drive.'],
+['No compartas secretos de cliente ni claves privadas; únicamente se necesita el Client ID público.','Do not share client secrets or private keys; only the public Client ID is needed.'],
+['(solo archivos creados por esta aplicación). Para evitar pedir acceso a todo Drive, se creará una carpeta nueva','(only files created by this app). To avoid access to your entire Drive, a new folder will be created named'],
+['Podrás moverla luego desde Drive si querés. No se guarda ningún token de acceso en el navegador.','You can move it later in Drive. No access tokens are stored in the browser.'],
+['Copia local de seguridad guardada.','Local backup saved.'],
+['Copia completa descargada. Guardala fuera del navegador, por ejemplo en Google Drive.','Full backup downloaded. Store it outside the browser, for example in Google Drive.'],
+['Datos restaurados. Recargando…','Data restored. Reloading…'],
+['Todavía no hay una copia enviada por la aplicación.','The app has not uploaded a backup yet.'],
+['La conexión puede requerir renovarse al volver a abrir la app.','You may need to reconnect when reopening the app.'],
+['Cambio sin guardar','Unsaved change'],
+['¿Eliminar esta práctica?','Delete this practice?'],
+['¿Eliminar este grupo? Sus frases volverán a Frases sueltas.','Delete this group? Its phrases will move to Ungrouped phrases.'],
+['¿Eliminar esta frase?','Delete this phrase?'],
+['¿Restaurar el respaldo? Antes se guardará una copia de los datos actuales. Se recargará la app.','Restore the backup? Your current data will be backed up first and the app will reload.']
+]);
 const dictionary=new Map(rows);
 const originalTexts=new WeakMap(),originalAttrs=new WeakMap();
 let locale=localStorage.getItem(KEY)==='en'?'en':'es',scheduled=false;
 const selector=document.getElementById('uiLanguage');
 if(!selector)return;
-const skipSelector='script,style,noscript,code,pre,textarea,option[data-user],.soundline,.phr-card p,.phr-meta,.entry p,.livepanel textarea,.fbrow strong,.compile-queue';
+const skipSelector='script,style,noscript,code,pre,textarea,option[data-user],.soundline,.phr-card p,.phr-card .phr-meta,.phr-group-title,.entry p,.livepanel textarea,.fbrow strong,.compile-queue';
 const rules=[
 [/^(\d+(?:[.,]\d+)?) \/ (\d+(?:[.,]\d+)?) min hoy$/,(m,a,b)=>a+' / '+b+' min today'],
 [/^(\d+(?:[.,]\d+)?) min de Live hoy · /,(m,a)=>a+' Live min today · '],
@@ -194,7 +247,7 @@ function walk(root){
  if(root.nodeType!==1)return;
  if(root.matches('script,style,noscript'))return;
  setAttrs(root);
- if(root.matches('input,textarea')||root.closest('.soundline,.phr-card p,.fbrow strong'))return;
+ if(root.matches('input,textarea')||root.closest('.soundline,.phr-card p,.phr-group-title,.fbrow strong'))return;
  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  let n;while((n=w.nextNode())!==null)setText(n);
  root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(setAttrs);
