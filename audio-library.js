@@ -13,7 +13,14 @@ try{
  const parsed=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');
  if(Array.isArray(parsed))customIslands=parsed.filter(x=>x&&/^custom-[a-z0-9-]{8,80}$/.test(x.id)&&typeof x.name==='string'&&x.name.trim()&&Array.isArray(x.phrases)&&x.phrases.length>0&&x.phrases.length<=40&&x.phrases.every(p=>p&&typeof p.nl==='string'&&p.nl.trim().length>0&&p.nl.length<=300));
 }catch(e){console.warn('Imported islands unavailable:',e)}
+const generated=Array.isArray(window.mijnGeneratedIslands)?window.mijnGeneratedIslands.filter(x=>x&&/^gen-[a-z0-9-]{3,48}$/.test(x.id)&&typeof x.name==='string'&&Array.isArray(x.phrases)&&x.phrases.length>=2&&x.phrases.length<=40&&x.phrases.every(p=>typeof p.nl==='string')):[];
 const existing=new Set(data.map(x=>x[0]));
+for(const island of generated){
+ if(existing.has(island.id))continue;
+ existing.add(island.id);
+ data.push([island.id,island.name,island.phrases.map(p=>p.nl)]);
+}
+
 for(const x of customIslands){
  if(existing.has(x.id))continue;
  existing.add(x.id);
@@ -25,6 +32,10 @@ const style=document.createElement('style');style.textContent='.soundpanel{margi
 const root=document.createElement('div');root.className='soundpanel';root.innerHTML='<h3>🎧 Practicar con audio</h3><div class="soundrow"><label>Isla <select id="soundIsland"><option value="i001">001 · Presentación</option><option value="i002">002 · Llamadas</option><option value="i003">003 · Gimnasio</option><option value="i004">004 · Uit eten</option><option value="i005">005 · Mijn weekend</option><option value="i006">006 · Voetbal · Scheids en tegenstanders</option></select></label></div><small id="soundNotice">Cargando reproductor…</small><audio id="soundAudio" controls preload="metadata"></audio><div class="soundrow"><label>Guardar MP3 en este celular <input id="soundFile" type="file" accept=".mp3,audio/mpeg"></label><button id="soundRemove" type="button">Quitar MP3</button></div><small>Los MP3 de GitHub se cargan solos; también podés guardar una copia privada en este dispositivo. La reproducción completa funciona con pantalla bloqueada según el reproductor de Android.</small><h4>Frases individuales</h4><div class="soundrow"><label>Repetir <select id="soundRepeat"><option>2</option><option>1</option><option>3</option></select></label><label>Pausa <select id="soundPause"><option>5</option><option>3</option><option>8</option></select> s</label><button id="soundPractice" type="button">Practicar todas</button><button id="soundStop" type="button">Detener</button></div><small id="soundProgress"></small><div id="soundLines"></div>';
 area.after(root);
 const soundChoice=root.querySelector('#soundIsland');
+for(const island of generated){
+ const option=document.createElement('option');option.value=island.id;option.textContent=island.name+' · Maarten';
+ soundChoice.appendChild(option);
+}
 for(const island of customIslands){
  if(!data.some(x=>x[0]===island.id)||[...soundChoice.options].some(o=>o.value===island.id))continue;
  const opt=document.createElement('option');opt.value=island.id;opt.textContent=island.name+' · Claude';
@@ -46,6 +57,8 @@ audioPlayer.addEventListener('ended',()=>{
 });
 
 const remoteFiles={i001:'./Isla_001_Presentacion_2_repeticiones_5s.mp3',i002:'./Isla_002_Llamadas_2_repeticiones_5s.mp3',i003:'./Isla_003_Gimnasio_2_repeticiones_5s.mp3',i004:"./Isla_004_Uit_eten_2_repeticiones_5s.mp3",i005:"./Isla_005_Mijn_weekend_2_repeticiones_5s.mp3",i006:"./Isla_006_Voetbal_Scheids_en_tegenstanders_2_repeticiones_5s.mp3"};
+for(const island of generated){if(typeof island.audio==='string'&&island.audio.startsWith('./audio/generated/'))remoteFiles[island.id]=island.audio;}
+
 
 function open(){return new Promise((ok,no)=>{const r=indexedDB.open('mijn-nederlands-audios',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function store(mode,key,value){return new Promise((ok,no)=>{const tx=db.transaction('files',mode),os=tx.objectStore('files');const req=value===undefined?os.get(key):value===null?os.delete(key):os.put(value,key);req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})}
