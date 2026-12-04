@@ -1,0 +1,24 @@
+name: Regenerate Maarten faster MP3s
+on:
+  push:
+    branches: [audio/maarten-faster-three-islands]
+    paths: [.github/workflows/maarten-corrected.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install edge-tts
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - run: python3 tools/maarten_generate.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/maarten-fast
+          git commit -m "Add three faster Maarten language islands" || exit 0
+          git push
