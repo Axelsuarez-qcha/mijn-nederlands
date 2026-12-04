@@ -13,17 +13,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install audio generation tools
         run: |
-          python -m pip install edge-tts pydub
+          python -m pip install edge-tts
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
       - name: Generate the three islands with pauses
         shell: bash
         run: |
           python3 - <<'PY'
-          import asyncio, json, os, random
+          import asyncio, json, os, random, subprocess
           from pathlib import Path
           import edge_tts
-          from pydub import AudioSegment
           
           ISLANDS = json.loads("[[\"i001\",\"Presentación\",[\"Hoi, ik ben Axel.\",\"Ik ben dertig jaar oud.\",\"Ik woon in Leiderdorp.\",\"Ik kom uit Argentinië.\",\"Ik werk in Amsterdam.\",\"Ik werk bij een handelsbedrijf.\",\"Ik werk vooral met energiecertificaten.\",\"In mijn vrije tijd speel ik voetbal.\",\"Ik hou van koken en muziek maken.\",\"Ik probeer Nederlands te leren.\"]],[\"i002\",\"Llamadas telefónicas\",[\"Goedemorgen, ik bel omdat ik een vraag heb.\",\"Mijn geboortedatum is eenentwintig juni negentienhonderdzesennegentig.\",\"Mijn postcode is twee drie vijf twee, H L. Mijn huisnummer is één twee drie.\",\"Laan van Ouderzorg, één twee drie.\",\"Kunt u dat herhalen, alstublieft?\",\"Kunt u iets langzamer praten, alstublieft?\",\"Waarmee kan ik u helpen?\",\"Ik zou graag een afspraak willen maken.\",\"Heeft u verder nog vragen?\",\"Nee hoor, dat was alles. Dank u wel. Fijne dag en tot ziens!\"]],[\"i003\",\"Gimnasio\",[\"Moet je nog veel sets?\",\"Kunnen we om de beurt?\",\"Ik moet nog twee sets.\",\"Dit is mijn laatste set.\",\"Kun je me even spotten?\",\"Kun je me even spotten bij het bankdrukken?\",\"Gebruik je dit nog?\",\"Hoeveel sets moet je nog?\",\"Mag ik deze gebruiken als je klaar bent?\",\"Ben je klaar met dit apparaat?\"]]]")
           DEST=Path("audio/maarten-fast")
@@ -43,24 +42,26 @@ jobs:
                       await asyncio.sleep(2**attempt+random.random())
           
           async def main():
+              silence=Path("/tmp/silence5.mp3")
+              subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i","anullsrc=r=24000:cl=mono","-t","5","-c:a","libmp3lame","-b:a","128k",str(silence)],check=True)
               for key,title,lines in ISLANDS:
                   print("Generating",key,title,flush=True)
-                  segments=[]
+                  clips=[]
                   for i,line in enumerate(lines):
                       path=Path("/tmp")/(key+"_"+str(i)+".mp3")
                       await speak(line,path)
-                      speech=AudioSegment.from_file(str(path),format="mp3")
-                      speech=speech.set_frame_rate(24000).set_channels(1)
-                      segments.append(speech)
-                  output=AudioSegment.silent(duration=300,frame_rate=24000)
-                  for i,speech in enumerate(segments):
-                      for repetition in range(2):
-                          output += speech
-                          if i!=len(segments)-1 or repetition!=1:
-                              output += AudioSegment.silent(duration=5000,frame_rate=24000)
-                  path=DEST/(key+"_maarten_rapido_2_repeticiones_5s.mp3")
-                  output.export(str(path),format="mp3",bitrate="128k")
-                  print("Saved",path,"seconds",len(output)/1000,"bytes",path.stat().st_size,flush=True)
+                      clips.append(path)
+                  concat=Path("/tmp")/(key+"_concat.txt")
+                  parts=[]
+                  for i,clip in enumerate(clips):
+                      for rep in range(2):
+                          parts.append(clip)
+                          if i!=len(clips)-1 or rep!=1:
+                              parts.append(silence)
+                  concat.write_text("".join("file '"+str(path)+"'\\n" for path in parts))
+                  output=DEST/(key+"_maarten_rapido_2_repeticiones_5s.mp3")
+                  subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","concat","-safe","0","-i",str(concat),"-ar","24000","-ac","1","-c:a","libmp3lame","-b:a","128k",str(output)],check=True)
+                  print("Saved",output,"bytes",output.stat().st_size,flush=True)
           
           asyncio.run(main())
           PY
