@@ -26,12 +26,56 @@ function makeBackup(){
 }
 function signature(data){
  // A stable value for the current browser session. Avoid processing unchanged data.
- // Experimental sync is deliberately disabled until a lossless merge is validated.
-const syncNotice=document.createElement('p');
-syncNotice.className='mini muted';
-syncNotice.textContent='Sincronización entre dispositivos en preparación. Los respaldos siguen funcionando; no se aplicarán datos remotos automáticamente.';
-host.append(syncNotice);
-
+ const keys=Object.keys(data).sort();
+ let hash=2166136261;
+ for(const k of keys){const str=k+'\u0000'+data[k];for(let i=0;i<str.length;i++){hash^=str.charCodeAt(i);hash=Math.imul(hash,16777619)}}
+ return String(hash>>>0)+':'+keys.length+':'+keys.reduce((sum,k)=>sum+data[k].length,0);
+}
+function requireToken(){if(!token||Date.now()>=expiration-60000)throw Error('La autorización de Google caducó. Tocá «Conectar Google Drive» nuevamente.')}
+async function api(url,options={}){
+ requireToken();
+ const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+token,...options.headers}});
+ const raw=await response.text();
+ let body={};try{body=raw?JSON.parse(raw):{}}catch{body={message:raw.slice(0,200)}}
+ if(!response.ok){if(response.status===401){token='';expiration=0;update()}throw Error(body.error?.message||body.message||'Google Drive HTTP '+response.status)}
+ return body;
+}
+async function folder(){
+ let id=localStorage.getItem(FOLDER);
+ if(id){try{await api(ROOT+'/'+encodeURIComponent(id)+'?fields=id,trashed');return id}catch{localStorage.removeItem(FOLDER)}}
+ const q=encodeURIComponent("name = 'Backup Mijn Nederlands (App)' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+ const found=await api(ROOT+'?q='+q+'&fields=files(id,name),nextPageToken&pageSize=100');
+ id=found.files?.[0]?.id;
+ if(!id){const created=await api(ROOT+'?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Backup Mijn Nederlands (App)',mimeType:'application/vnd.google-apps.folder'})});id=created.id}
+ if(!id)throw Error('No se pudo identificar la carpeta de respaldo.');
+ localStorage.setItem(FOLDER,id);return id;
+}
+async function upload(force=false){
+ if(uploading)return;
+ if(!token||Date.now()>=expiration-60000){state.textContent='Conectá nuevamente tu cuenta para continuar con los respaldos.';update();return}
+ const data=readAll(),sig=signature(data);
+ if(!force&&sig===localStorage.getItem(SIGN))return;
+ if(!data.mijn_nederlands_v1){state.textContent='No hay un historial válido para respaldar.';return}
+ try{
+  const c=JSON.parse(data.mijn_nederlands_v1);
+  if(!Array.isArray(c.entries)||!c.settings||!Array.isArray(c.islands))throw Error('Estructura principal inválida: no voy a subir una copia vacía o corrupta.');
+ }catch(e){state.textContent='Respaldo detenido para proteger tus datos: '+e.message;return}
+ uploading=true;update();state.textContent='Guardando una copia completa en Google Drive…';
+ try{
+  const folderId=await folder();
+  const payload=makeBackup(),now=new Date(),date=now.toISOString().replace(/[:.]/g,'-');
+  const metadata={name:'mijn-nederlands-backup-'+date+'.json',mimeType:'application/json',parents:[folderId],description:'Copia completa de Mijn Nederlands creada con permiso drive.file'};
+  const boundary='mnbackup'+Date.now();
+  const bytes=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(payload),'\r\n--'+boundary+'--\r\n'],{type:'multipart/related; boundary='+boundary});
+  const result=await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:bytes});
+  if(!result.id)throw Error('Google no confirmó el archivo subido.');
+  localStorage.setItem(STAMP,String(Date.now()));
+  localStorage.setItem(SIGN,sig);
+  state.textContent='Copia subida correctamente: '+result.name;
+  sessionFailed=false;
+ }catch(e){sessionFailed=true;state.textContent='No se pudo enviar el respaldo: '+e.message}
+ finally{uploading=false;update()}
+}
 function loadGIS(){return new Promise((resolve,reject)=>{
  if(window.google?.accounts?.oauth2){resolve();return}
  const existing=document.getElementById('mnGoogleIdentityScript');
