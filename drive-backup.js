@@ -76,6 +76,80 @@ async function upload(force=false){
  }catch(e){sessionFailed=true;state.textContent='No se pudo enviar el respaldo: '+e.message}
  finally{uploading=false;update()}
 }
+
+ // Immutable device snapshots: only explicit approval changes local history.
+ const deviceKey='mn_sync_device_v2', baseKey='mn_sync_base_v2';
+ let syncing=false, preview=null;
+ const syncPanel=document.createElement('div');
+ syncPanel.innerHTML='<h3>Sincronización entre dispositivos (prueba)</h3><p class="mini muted">Conectá la misma cuenta en ambos dispositivos. Guardá una copia desde cada uno antes de revisar la fusión. No se aplican cambios automáticamente.</p><div class="actions"><button type="button" class="btn" id="mnSyncReview">Revisar sincronización</button><button type="button" class="btn secondary" id="mnSyncApply" disabled>Aplicar y recargar</button></div><p class="mini muted" id="mnSyncStatus" role="status"></p><div id="mnSyncConflicts"></div>';
+ host.append(syncPanel);
+ const syncMsg=$('mnSyncStatus'), review=$('mnSyncReview'), apply=$('mnSyncApply'), conflictsBox=$('mnSyncConflicts');
+ const engine=window.MijnSyncMerge;
+ const device=()=>{let id=localStorage.getItem(deviceKey);if(!id){id=crypto.randomUUID();localStorage.setItem(deviceKey,id)}return id};
+ function canonical(raw){return JSON.stringify(engine.encode(engine.validate(raw)))}
+ async function listSnapshots(f){
+  const q=encodeURIComponent("'"+f+"' in parents and trashed = false and name contains 'mn-sync-v2-'");
+  let page='',files=[];
+  do{const result=await api(ROOT+'?q='+q+'&fields=nextPageToken,files(id,name,createdTime)&pageSize=100'+(page?'&pageToken='+encodeURIComponent(page):''));files.push(...(result.files||[]));page=result.nextPageToken||''}while(page);
+  const latest=new Map();
+  for(const file of files){const match=/^mn-sync-v2-([0-9a-f-]{36})-/.exec(file.name);if(!match)continue;const old=latest.get(match[1]);if(!old||file.createdTime>old.createdTime||(file.createdTime===old.createdTime&&file.id>old.id))latest.set(match[1],file)}
+  const out=[];
+  for(const [id,file] of latest){const value=await api(ROOT+'/'+encodeURIComponent(file.id)+'?alt=media');if(value.format!=='mn-sync-v2'||value.device!==id)throw Error('Copia de sincronización inválida');engine.validate(value.data);out.push(value)}
+  return out;
+ }
+ async function publishSnapshot(f,raw){
+  const id=device(),data=engine.encode(engine.validate(raw));
+  const meta={name:'mn-sync-v2-'+id+'-'+crypto.randomUUID()+'.json',mimeType:'application/json',parents:[f]};
+  const boundary='mn'+crypto.randomUUID(),payload={format:'mn-sync-v2',device:id,data};
+  const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(meta),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(payload),'\r\n--'+boundary+'--\r\n']);
+  const result=await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+  if(!result.id)throw Error('Drive no confirmó la copia');
+ }
+ function setBusy(v){syncing=v;review.disabled=v;apply.disabled=v||!preview||preview.conflicts.length>0}
+ async function reviewSync(){
+  if(syncing||uploading)return;
+  preview=null;conflictsBox.replaceChildren();setBusy(true);
+  try{
+   if(!engine)throw Error('Motor de fusión no disponible. Actualizá la app.');
+   requireToken();
+   const raw=readAll(),local=engine.validate(raw),f=await folder(),remote=await listSnapshots(f),id=device();
+   // Save immutable local snapshot before proposing any merge.
+   await publishSnapshot(f,raw);
+   let merged=local,conflicts=[];
+   // Without per-device common ancestors, unequal values must be reviewed, never guessed.
+   for(const item of remote.filter(x=>x.device!==id)){
+    const result=engine.merge(merged,engine.validate(item.data));
+    merged=result.data;conflicts.push(...result.conflicts)
+   }
+   if(canonical(readAll())!==canonical(raw))throw Error('Los datos cambiaron durante la revisión. Repetí la revisión.');
+   preview={raw,merged,conflicts,f};
+   const c=merged.mijn_nederlands_v1;
+   syncMsg.textContent='Dispositivos encontrados: '+(remote.filter(x=>x.device!==id).length+1)+' · Prácticas propuestas: '+c.entries.length+' · Conflictos: '+conflicts.length;
+   if(conflicts.length){const p=document.createElement('p');p.textContent='Hay diferencias que requieren revisión. No se aplicarán datos. Exportá las copias completas para resolverlas.';conflictsBox.append(p);for(const conflict of conflicts.slice(0,30)){const d=document.createElement('details'),s=document.createElement('summary'),pre=document.createElement('pre');s.textContent=conflict.path.join(' / ');pre.style.whiteSpace='pre-wrap';pre.textContent='Local: '+JSON.stringify(conflict.local)+'\nOtro dispositivo: '+JSON.stringify(conflict.remote);d.append(s,pre);conflictsBox.append(d)}}
+   if(!conflicts.length&&canonical(raw)===canonical(engine.encode(merged))){preview=null;syncMsg.textContent+=' · No hay cambios que aplicar.'}
+  }catch(e){preview=null;syncMsg.textContent='Revisión detenida: '+e.message}
+  finally{setBusy(false)}
+ }
+ async function applySync(){
+  if(syncing||uploading||!preview||preview.conflicts.length)return;
+  if(!confirm('Guardaremos un respaldo y recargaremos la aplicación. Cerrá cualquier práctica en curso antes de continuar.'))return;
+  const p=preview;setBusy(true);
+  try{
+   if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales detectados. Revisá nuevamente.');
+   const payload=engine.encode(p.merged);engine.validate(payload);
+   await publishSnapshot(p.f,p.raw);
+   if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales durante el respaldo.');
+   // Full local recovery file is stored before mutation; never remove existing keys.
+   const before=readAll(),recovery='mn_sync_recovery_v2';
+   localStorage.setItem(recovery,JSON.stringify(before));
+   try{for(const [k,v] of Object.entries(payload))localStorage.setItem(k,v)}
+   catch(e){for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);for(const k of Object.keys(payload))if(!Object.hasOwn(before,k))localStorage.removeItem(k);throw e}
+   location.reload();
+  }catch(e){preview=null;syncMsg.textContent='Aplicación detenida: '+e.message;setBusy(false)}
+ }
+ review.onclick=reviewSync;apply.onclick=applySync;
+ window.addEventListener('online',()=>{syncMsg.textContent='Conexión recuperada. Revisá la sincronización cuando termines de estudiar.'});
+
 function loadGIS(){return new Promise((resolve,reject)=>{
  if(window.google?.accounts?.oauth2){resolve();return}
  const existing=document.getElementById('mnGoogleIdentityScript');
