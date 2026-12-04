@@ -80,7 +80,7 @@ async function upload(force=false){
  // Immutable device snapshots: only explicit approval changes local history.
  const deviceKey='mn_sync_device_v2', baseKey='mn_sync_base_v2';
  const baseline=()=>{try{return JSON.parse(localStorage.getItem(baseKey)||'null')}catch{return null}};
- let syncing=false, preview=null;
+ let syncing=false, preview=null, lastPublished='';
  const syncPanel=document.createElement('div');
  syncPanel.innerHTML='<h3>Sincronización entre dispositivos (prueba)</h3><p class="mini muted">Conectá la misma cuenta en ambos dispositivos. Guardá una copia desde cada uno antes de revisar la fusión. No se aplican cambios automáticamente.</p><div class="actions"><button type="button" class="btn" id="mnSyncReview">Revisar sincronización</button><button type="button" class="btn secondary" id="mnSyncApply" disabled>Aplicar y recargar</button></div><p class="mini muted" id="mnSyncStatus" role="status"></p><div id="mnSyncConflicts"></div>';
  host.append(syncPanel);
@@ -115,12 +115,13 @@ async function upload(force=false){
    requireToken();
    const raw=readAll(),local=engine.validate(raw),f=await folder(),remote=await listSnapshots(f),id=device();
    // Save immutable local snapshot before proposing any merge.
-   await publishSnapshot(f,raw);
+   const stamp=f+'|'+canonical(raw);
+   if(stamp!==lastPublished){await publishSnapshot(f,raw);lastPublished=stamp;}
    let merged=local,conflicts=[];
    // Without per-device common ancestors, unequal values must be reviewed, never guessed.
    for(const item of remote.filter(x=>x.device!==id)){
-    const prior=baseline();
-    const result=engine.merge(merged,engine.validate(item.data),prior&&prior.folder===f?engine.validate(prior.data):undefined);
+    // Independent snapshots have no proven common ancestor: never infer one.
+    const result=engine.merge(merged,engine.validate(item.data));
     merged=result.data;conflicts.push(...result.conflicts)
    }
    if(canonical(readAll())!==canonical(raw))throw Error('Los datos cambiaron durante la revisión. Repetí la revisión.');
@@ -145,6 +146,8 @@ async function upload(force=false){
    if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales durante el respaldo.');
    // Full local recovery file is stored before mutation; never remove existing keys.
    const before=readAll(),recovery='mn_sync_recovery_v2';
+   if(window.MijnDataSafety)await window.MijnDataSafety.snapshot(true);
+   if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales durante el respaldo.');
    localStorage.setItem(recovery,JSON.stringify(before));
    try{for(const [k,v] of Object.entries(payload))localStorage.setItem(k,v);localStorage.setItem(baseKey,JSON.stringify({folder:p.f,data:payload}));}
    catch(e){for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);for(const k of Object.keys(payload))if(!Object.hasOwn(before,k))localStorage.removeItem(k);throw e}
@@ -166,7 +169,7 @@ function loadGIS(){return new Promise((resolve,reject)=>{
 $('driveSaveClient').onclick=()=>{
  const id=$('driveClientId').value.trim();
  if(!/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(id)){state.textContent='Pegá un OAuth Client ID válido de Google Cloud.';return}
- if(id!==localStorage.getItem(CONFIG)){token='';expiration=0;localStorage.removeItem(FOLDER);localStorage.removeItem(SIGN)}
+ if(id!==localStorage.getItem(CONFIG)){token='';expiration=0;preview=null;lastPublished='';setBusy(false);localStorage.removeItem(baseKey);localStorage.removeItem(FOLDER);localStorage.removeItem(SIGN)}
  localStorage.setItem(CONFIG,id);state.textContent='Configuración guardada. Ahora podés conectar tu cuenta.';update()
 };
 $('driveConnect').onclick=async()=>{
