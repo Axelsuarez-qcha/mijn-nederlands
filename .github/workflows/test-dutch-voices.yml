@@ -1,0 +1,42 @@
+name: Compare free Dutch Piper voices
+on:
+  push:
+    branches:
+      - experiment/piper-nl-voice-comparison
+    paths:
+      - .github/workflows/test-dutch-voices.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install audio synthesis tools
+        run: |
+          python -m pip install piper-tts
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Generate the same Dutch sentences with both male voices
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dutch-voices audio/voice-tests
+          for name in pim ronnie; do
+            base="https://huggingface.co/rhasspy/piper-voices/resolve/main/nl/nl_NL/${name}/medium/nl_NL-${name}-medium.onnx"
+            curl --fail --location --retry 4 --output "/tmp/dutch-voices/${name}.onnx" "${base}"
+            curl --fail --location --retry 4 --output "/tmp/dutch-voices/${name}.onnx.json" "${base}.json"
+            printf '%s\n' 'Ik kom uit Argentinië. Kun je dat herhalen, alsjeblieft? Moet je nog veel sets?' | piper --model "/tmp/dutch-voices/${name}.onnx" --config "/tmp/dutch-voices/${name}.onnx.json" --length_scale 1.15 --output_file "/tmp/dutch-voices/${name}.wav"
+            ffmpeg -y -hide_banner -loglevel error -i "/tmp/dutch-voices/${name}.wav" -c:a libmp3lame -b:a 128k "audio/voice-tests/${name}-test.mp3"
+            ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "audio/voice-tests/${name}-test.mp3"
+          done
+      - name: Commit voice comparisons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/voice-tests/
+          if ! git diff --cached --quiet; then
+            git commit -m "Add free Dutch voice previews for Pim and Ronnie"
+            git push
+          fi
