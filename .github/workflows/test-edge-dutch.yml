@@ -1,0 +1,36 @@
+name: Compare more natural Dutch neural voices
+on:
+  push:
+    branches:
+      - experiment/edge-neural-voices
+    paths:
+      - .github/workflows/test-edge-dutch.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install edge-tts
+        run: python -m pip install edge-tts
+      - name: Generate Dutch voice comparisons
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audio/voice-tests
+          text="Ik kom uit Argentinië. Kun je dat herhalen, alsjeblieft? Moet je nog veel sets?"
+          edge-tts --voice nl-NL-MaartenNeural --rate=-10% --text "$text" --write-media audio/voice-tests/maarten-neural.mp3
+          edge-tts --voice nl-NL-ColetteNeural --rate=-10% --text "$text" --write-media audio/voice-tests/colette-neural.mp3
+          test -s audio/voice-tests/maarten-neural.mp3
+          test -s audio/voice-tests/colette-neural.mp3
+      - name: Commit voice comparisons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/voice-tests/
+          if ! git diff --cached --quiet; then
+            git commit -m "Add Dutch Microsoft neural voice test clips"
+            git push
+          fi
