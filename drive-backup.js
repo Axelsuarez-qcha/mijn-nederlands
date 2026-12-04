@@ -76,6 +76,111 @@ async function upload(force=false){
  }catch(e){sessionFailed=true;state.textContent='No se pudo enviar el respaldo: '+e.message}
  finally{uploading=false;update()}
 }
+
+const keys=['mijn_nederlands_v1','mijn_nederlands_feedback_v1','mijn_nederlands_dictionary_notes_v1','mijn_nederlands_phrase_inbox_v1','mijn_nederlands_imported_islands_v1','mijn_nederlands_global_feedback_v1'];
+const BASE='mn_sync_base_v1',PENDING='mn_sync_pending_v1';
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const safe=k=>typeof k==='string'&&!['__proto__','prototype','constructor'].includes(k);
+function flatten(data){
+ const out=Object.create(null);
+ function walk(p,v){
+  if(!p.every(safe))return;
+  if(Array.isArray(v)&&v.every(x=>x&&typeof x.id==='string'&&safe(x.id))){
+   out[JSON.stringify([...p,'@array'])]=true;
+   for(const x of v)walk([...p,'@id:'+x.id],x);
+  }else if(v&&typeof v==='object'&&!Array.isArray(v)){
+   out[JSON.stringify([...p,'@object'])]=true;
+   for(const [k,x] of Object.entries(v))walk([...p,k],x);
+  }else out[JSON.stringify(p)]=v;
+ }
+ for(const k of keys)if(own(data,k))walk([k],k===keys[5]?data[k]:JSON.parse(data[k]));
+ return out;
+}
+function inflate(flat){
+ const root=Object.create(null);
+ for(const [p,v] of Object.entries(flat).map(([k,v])=>[JSON.parse(k),v]).sort((a,b)=>a[0].length-b[0].length)){
+  if(!keys.includes(p[0])||!p.every(safe))throw Error('Campo remoto inválido');
+  let o=root;
+  for(let i=0;i<p.length;i++){
+   const k=p[i],n=p[i+1];
+   if(k==='@array'||k==='@object')break;
+   if(Array.isArray(o)){
+    if(!k.startsWith('@id:'))throw Error('Registro inválido');
+    const id=k.slice(4);let item=o.find(x=>x.id===id);if(!item){item={id};o.push(item)}o=item;
+   }else if(i===p.length-1)o[k]=v;
+   else{if(!own(o,k))o[k]=n==='@array'||n.startsWith('@id:')?[]:Object.create(null);o=o[k]}
+  }
+ }
+ return Object.fromEntries(Object.entries(root).map(([k,v])=>[k,k===keys[5]?v:JSON.stringify(v)]));
+}
+function delta(a,b,initial=false){
+ return [...new Set([...Object.keys(a),...Object.keys(b)])].flatMap(k=>!own(b,k)?(initial?[]:[{k,del:true}]):!own(a,k)||!eq(a[k],b[k])?[{k,v:b[k]}]:[]);
+}
+function resolve(events){
+ const winners=Object.create(null);
+ for(const e of events){
+  if(e.format!=='mn-sync-v1'||!Number.isFinite(e.time)||typeof e.id!=='string'||!Array.isArray(e.ops))throw Error('Evento remoto inválido');
+  for(const op of e.ops){
+   const p=JSON.parse(op.k);if(!Array.isArray(p)||!keys.includes(p[0])||!p.every(safe))throw Error('Ruta inválida');
+   const old=winners[op.k];if(!old||e.time>old.time||(e.time===old.time&&e.id>old.id))winners[op.k]={...op,time:e.time,id:e.id};
+  }
+ }
+ return Object.fromEntries(Object.entries(winners).filter(([k,v])=>!v.del).map(([k,v])=>[k,v.v]));
+}
+
+let syncing=false;
+const syncStatus=document.createElement('p');syncStatus.className='mini muted';syncStatus.setAttribute('role','status');
+const syncBtn=document.createElement('button');syncBtn.type='button';syncBtn.className='btn';syncBtn.textContent='Sincronizar dispositivos';
+const applyBtn=document.createElement('button');applyBtn.type='button';applyBtn.className='btn secondary';applyBtn.textContent='Aplicar datos compartidos y recargar';applyBtn.hidden=true;
+host.append(syncBtn,applyBtn,syncStatus);
+async function publish(e,f){
+ const boundary='mn'+crypto.randomUUID(),meta={name:'mn-sync-v1-'+e.id+'.json',mimeType:'application/json',parents:[f]};
+ const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(meta),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(e),'\r\n--'+boundary+'--\r\n']);
+ const res=await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+ if(!res.id)throw Error('Drive no confirmó la escritura');
+}
+async function events(f){
+ const q=encodeURIComponent("'"+f+"' in parents and trashed = false and name contains 'mn-sync-v1-'");
+ let page='',files=[];
+ do{const res=await api(ROOT+'?q='+q+'&fields=nextPageToken,files(id)&pageSize=100'+(page?'&pageToken='+encodeURIComponent(page):''));files.push(...(res.files||[]));page=res.nextPageToken||''}while(page);
+ const result=[];for(const x of files)result.push(await api(ROOT+'/'+encodeURIComponent(x.id)+'?alt=media'));return result;
+}
+async function sync(apply=false){
+ if(syncing||uploading)return;
+ if(!token||Date.now()>=expiration-60000){syncStatus.textContent='Conectá Google Drive primero.';return}
+ syncing=true;syncBtn.disabled=applyBtn.disabled=true;
+ try{
+  const f=await folder(),current=flatten(readAll()),stored=localStorage.getItem(BASE);
+  let base=stored?JSON.parse(stored):{},pending=JSON.parse(localStorage.getItem(PENDING)||'null');
+  if(pending){await publish(pending.event,f);base=pending.base;localStorage.setItem(BASE,JSON.stringify(base));localStorage.removeItem(PENDING)}
+  const ops=delta(base,current,!stored&&!pending);
+  if(ops.length){
+   const event={format:'mn-sync-v1',id:crypto.randomUUID(),time:stored||pending?Date.now():0,ops};
+   localStorage.setItem(PENDING,JSON.stringify({event,base:current}));
+   await publish(event,f);localStorage.setItem(BASE,JSON.stringify(current));localStorage.removeItem(PENDING);
+  }
+  const merged=resolve(await events(f));
+  if(!eq(flatten(readAll()),current))throw Error('Hubo cambios durante la sincronización. Intentá nuevamente.');
+  const data=inflate(merged),core=JSON.parse(data[keys[0]]||'null');
+  if(!core||!Array.isArray(core.entries)||!Array.isArray(core.islands)||!core.settings)throw Error('Historial remoto incompleto');
+  const same=Object.keys(current).length===Object.keys(merged).length&&Object.keys(current).every(k=>own(merged,k)&&eq(current[k],merged[k]));
+  if(same){localStorage.setItem(BASE,JSON.stringify(current));applyBtn.hidden=true;syncStatus.textContent='Sincronizado · '+core.entries.length+' prácticas · '+new Date().toLocaleTimeString();return}
+  applyBtn.hidden=false;syncStatus.textContent='Datos compartidos disponibles: '+core.entries.length+' prácticas. Aplicá cuando termines de practicar.';
+  if(!apply)return;
+  await upload(true);if(sessionFailed)throw Error('Falló el respaldo previo');
+  if(!eq(flatten(readAll()),current))throw Error('Hubo cambios durante el respaldo');
+  const before=readAll();
+  try{for(const k of keys){if(own(data,k))localStorage.setItem(k,data[k]);else localStorage.removeItem(k)}localStorage.setItem(BASE,JSON.stringify(flatten(data)))}
+  catch(e){for(const k of keys){if(own(before,k))localStorage.setItem(k,before[k]);else localStorage.removeItem(k)}throw e}
+  location.reload();
+ }catch(e){syncStatus.textContent='Sincronización detenida: '+e.message}
+ finally{syncing=false;syncBtn.disabled=applyBtn.disabled=false}
+}
+syncBtn.onclick=()=>sync();
+applyBtn.onclick=()=>{if(confirm('Se guardará un respaldo y se recargará la app. ¿Continuar?'))sync(true)};
+setInterval(()=>{if(localStorage.getItem(BASE)&&token&&!uploading)sync()},120000);
+window.addEventListener('focus',()=>{if(localStorage.getItem(BASE)&&token&&!uploading)sync()});
+
 function loadGIS(){return new Promise((resolve,reject)=>{
  if(window.google?.accounts?.oauth2){resolve();return}
  const existing=document.getElementById('mnGoogleIdentityScript');
