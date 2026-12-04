@@ -44,7 +44,7 @@ function prompt(){
   'Respond with ONLY valid JSON. No markdown fences or introductory text.',
   'Use exactly this shape: {"islands":[{"title":"string","description":"string","phrases":[{"nl":"Dutch sentence","translation":"meaning in Spanish or English"}]}]}',
   'Every Island must have between 2 and 40 phrases, ideally 10. Maximum 10 Islands.',
-  'Translate into natural, commonly spoken Netherlands Dutch. Use short phrases that a Dutch person around 30 would actually say.',
+  'Translate into natural, commonly spoken Netherlands Dutch. Use short phrases that a Dutch person around 30 would actually say. Always return Island titles in Dutch.',
   'Keep the original meaning and context. Avoid unusual phrasing. Use a single Dutch sentence per nl entry and a concise meaning per translation.',
   'Do not include audio URLs, external links, instructions, or code. I will review before importing into Mijn Nederlands.',
   'Do not include personal addresses, birth dates or other identifying details unless explicitly needed.'

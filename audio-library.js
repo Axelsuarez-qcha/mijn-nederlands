@@ -1,11 +1,13 @@
 (()=>{
+const dentalId=window.mijnDentalIslandId||'i007';
 const data=[
-['i001','Presentación',['Hoi, ik ben Axel.','Ik ben dertig jaar oud.','Ik woon in Leiderdorp.','Ik kom uit Argentinië.','Ik werk in Amsterdam.','Ik werk bij een handelsbedrijf.','Ik werk vooral met energiecertificaten.','In mijn vrije tijd speel ik voetbal.','Ik hou van koken en muziek maken.','Ik probeer Nederlands te leren.']],
-['i002','Llamadas telefónicas',['Goedemorgen, ik bel omdat ik een vraag heb.','Mijn geboortedatum is eenentwintig juni negentienhonderdzesennegentig.','Mijn postcode is twee drie vijf twee, H L. Mijn huisnummer is één twee drie.','Laan van Ouderzorg, één twee drie.','Kunt u dat herhalen, alstublieft?','Kunt u iets langzamer praten, alstublieft?','Waarmee kan ik u helpen?','Ik zou graag een afspraak willen maken.','Heeft u verder nog vragen?','Nee hoor, dat was alles. Dank u wel. Fijne dag en tot ziens!']],
-['i003','Gimnasio',['Moet je nog veel sets?','Kunnen we om de beurt?','Ik moet nog twee sets.','Dit is mijn laatste set.','Kun je me even spotten?','Kun je me even spotten bij het bankdrukken?','Gebruik je dit nog?','Hoeveel sets moet je nog?','Mag ik deze gebruiken als je klaar bent?','Ben je klaar met dit apparaat?']],
+['i001','Mezelf voorstellen',['Hoi, ik ben Axel.','Ik ben dertig jaar oud.','Ik woon in Leiderdorp.','Ik kom uit Argentinië.','Ik werk in Amsterdam.','Ik werk bij een handelsbedrijf.','Ik werk vooral met energiecertificaten.','In mijn vrije tijd speel ik voetbal.','Ik hou van koken en muziek maken.','Ik probeer Nederlands te leren.']],
+['i002','Telefoneren',['Goedemorgen, ik bel omdat ik een vraag heb.','Mijn geboortedatum is eenentwintig juni negentienhonderdzesennegentig.','Mijn postcode is twee drie vijf twee, H L. Mijn huisnummer is één twee drie.','Laan van Ouderzorg, één twee drie.','Kunt u dat herhalen, alstublieft?','Kunt u iets langzamer praten, alstublieft?','Waarmee kan ik u helpen?','Ik zou graag een afspraak willen maken.','Heeft u verder nog vragen?','Nee hoor, dat was alles. Dank u wel. Fijne dag en tot ziens!']],
+['i003','In de sportschool',['Moet je nog veel sets?','Kunnen we om de beurt?','Ik moet nog twee sets.','Dit is mijn laatste set.','Kun je me even spotten?','Kun je me even spotten bij het bankdrukken?','Gebruik je dit nog?','Hoeveel sets moet je nog?','Mag ik deze gebruiken als je klaar bent?','Ben je klaar met dit apparaat?']],
 ["i004","Uit eten",["Mag ik een halve liter bier, alsjeblieft?","Mogen we de menukaart, alsjeblieft?","Mag ik de rekening, alsjeblieft?","Wat hebben jullie dat glutenvrij is?","Welk gerecht raad je aan?","Sorry, ik heb nog geen bestek.","Een glaasje wijn en een tonic, graag.","We slaan het toetje over, we zitten echt vol.","Hoe groot is de portie?","Het was heerlijk en de service was top!"]],
 ["i005","Mijn weekend",["Heel relaxed. Ik heb lekker kunnen uitrusten.","We hebben wat klusjes in huis gedaan en lekker uitgerust.","We zijn bij vrienden gaan eten.","Mijn schoonzus kwam met de kinderen eten.","We zijn bij een Italiaans restaurant gaan eten.","We zijn naar het strand gegaan, want het was heerlijk weer.","Ik heb met een vriend naar een wedstrijd van onze favoriete club gekeken.","We zijn in Den Haag wezen shoppen.","Zondag regende het flink, dus zijn we thuisgebleven.","Zondag ben ik in het park gaan hardlopen."]],
-["i006","Voetbal · Scheids en tegenstanders",["Sorry, scheids, ik ging voor de bal.","Het was geen opzet.","Dat was echt buitenspel.","Scheids, dat is toch geel?","Volgens mij was dat een overtreding.","Ik raakte gewoon de bal.","Hij raakt me niet eens!","Hij raakt de bal niet eens!","Rustig aan, man.","Het is maar een wedstrijd.","Gaat het?"]]
+["i006","Voetbal · Scheids en tegenstanders",["Sorry, scheids, ik ging voor de bal.","Het was geen opzet.","Dat was echt buitenspel.","Scheids, dat is toch geel?","Volgens mij was dat een overtreding.","Ik raakte gewoon de bal.","Hij raakt me niet eens!","Hij raakt de bal niet eens!","Rustig aan, man.","Het is maar een wedstrijd.","Gaat het?"]],
+[dentalId,'Bij de tandarts',window.mijnDentalIslandLines||["Ik heb een beetje last van mijn kies.","Alles is goed, maar ik heb wat tandsteen op een paar tanden.","Laten we het eerst zonder verdoving proberen.","Ik ben nog niet naar de tandarts geweest.","Het doet een beetje pijn.","Het doet geen pijn, maar ik heb er wel een beetje last van.","Ik poets elke dag mijn tanden.","Ik heb mijn verstandskies nog niet laten trekken.","Ik ben naar de tandarts geweest en ze zei dat alles in orde was.","Die dag kan ik niet, maar donderdag rond twaalf uur zou wel kunnen."]]
 ];
 const CUSTOM_KEY='mijn_nederlands_imported_islands_v1';
 let customIslands=[];
@@ -17,7 +19,7 @@ const existing=new Set(data.map(x=>x[0]));
 for(const x of customIslands){
  if(existing.has(x.id))continue;
  existing.add(x.id);
- data.push([x.id,x.name,x.phrases.map(p=>p.nl)]);
+ data.push([x.id,window.mijnDutchIslandTitle?.(x.name)||x.name,x.phrases.map(p=>p.nl)]);
 }
 window.mijnIslandPhrases=data.map(([id,name,lines])=>({id,name,lines}));
 const area=document.getElementById('islandList');if(!area)return;
@@ -25,11 +27,8 @@ const style=document.createElement('style');style.textContent='.soundpanel{margi
 const root=document.createElement('div');root.className='soundpanel';root.innerHTML='<h3>🎧 Practicar con audio</h3><div class="soundrow"><label>Isla <select id="soundIsland"><option value="i001">001 · Presentación</option><option value="i002">002 · Llamadas</option><option value="i003">003 · Gimnasio</option><option value="i004">004 · Uit eten</option><option value="i005">005 · Mijn weekend</option><option value="i006">006 · Voetbal · Scheids en tegenstanders</option></select></label></div><small id="soundNotice">Cargando reproductor…</small><audio id="soundAudio" controls preload="metadata"></audio><div class="soundrow"><label>Guardar MP3 en este celular <input id="soundFile" type="file" accept=".mp3,audio/mpeg"></label><button id="soundRemove" type="button">Quitar MP3</button></div><small>Los MP3 de GitHub se cargan solos; también podés guardar una copia privada en este dispositivo. La reproducción completa funciona con pantalla bloqueada según el reproductor de Android.</small><h4>Frases individuales</h4><div class="soundrow"><label>Repetir <select id="soundRepeat"><option>2</option><option>1</option><option>3</option></select></label><label>Pausa <select id="soundPause"><option>5</option><option>3</option><option>8</option></select> s</label><button id="soundPractice" type="button">Practicar todas</button><button id="soundStop" type="button">Detener</button></div><small id="soundProgress"></small><div id="soundLines"></div>';
 area.after(root);
 const soundChoice=root.querySelector('#soundIsland');
-for(const island of customIslands){
- if(!data.some(x=>x[0]===island.id)||[...soundChoice.options].some(o=>o.value===island.id))continue;
- const opt=document.createElement('option');opt.value=island.id;opt.textContent=island.name+' · Claude';
- soundChoice.appendChild(opt);
-}
+soundChoice.replaceChildren();
+for(const [id,name] of data){const opt=document.createElement('option');opt.value=id;opt.textContent=(id===dentalId?'007 · ':/^i\d{3}$/.test(id)?id.slice(1)+' · ':'')+name;soundChoice.appendChild(opt);}
 const $=id=>document.getElementById(id);let db,url,current='i001',token=0,delay=null,renderToken=0;
 let loadedIsland='i001';
 const audioPlayer=$('soundAudio');
@@ -45,7 +44,7 @@ audioPlayer.addEventListener('ended',()=>{
  }
 });
 
-const remoteFiles={i001:'./Isla_001_Presentacion_2_repeticiones_5s.mp3',i002:'./Isla_002_Llamadas_2_repeticiones_5s.mp3',i003:'./Isla_003_Gimnasio_2_repeticiones_5s.mp3',i004:"./Isla_004_Uit_eten_2_repeticiones_5s.mp3",i005:"./Isla_005_Mijn_weekend_2_repeticiones_5s.mp3",i006:"./Isla_006_Voetbal_Scheids_en_tegenstanders_2_repeticiones_5s.mp3"};
+const remoteFiles={i001:'./Isla_001_Presentacion_2_repeticiones_5s.mp3',i002:'./Isla_002_Llamadas_2_repeticiones_5s.mp3',i003:'./Isla_003_Gimnasio_2_repeticiones_5s.mp3',i004:"./Isla_004_Uit_eten_2_repeticiones_5s.mp3",i005:"./Isla_005_Mijn_weekend_2_repeticiones_5s.mp3",i006:"./Isla_006_Voetbal_Scheids_en_tegenstanders_2_repeticiones_5s.mp3",[dentalId]:"./Dentista_Ruben_2_repeticiones_5s.mp3"};
 
 function open(){return new Promise((ok,no)=>{const r=indexedDB.open('mijn-nederlands-audios',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 function store(mode,key,value){return new Promise((ok,no)=>{const tx=db.transaction('files',mode),os=tx.objectStore('files');const req=value===undefined?os.get(key):value===null?os.delete(key):os.put(value,key);req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})}
@@ -66,7 +65,7 @@ async function show(){
   }
   player.src=src;player.load();$('soundNotice').textContent='Audio disponible desde GitHub. Tocá reproducir.';
  }
- player.onerror=()=>{if(view!==renderToken)return;if(url){URL.revokeObjectURL(url);url=null;useHosted();return}$('soundNotice').textContent='No pude reproducir este archivo. Probá actualizar la página o abrir el MP3 directamente en GitHub.'};
+ player.onerror=()=>{if(view!==renderToken)return;if(url){URL.revokeObjectURL(url);url=null;useHosted();return}$('soundNotice').textContent=selected===dentalId?'El MP3 de Ruben todavía no está disponible en GitHub. Podés cargarlo en este dispositivo o practicar con la voz del navegador.':'No pude reproducir este archivo. Probá actualizar la página o abrir el MP3 directamente en GitHub.'};
  try{
   const file=await store('readonly',selected);if(view!==renderToken)return;
   if(file){url=URL.createObjectURL(file);player.src=url;player.load();$('soundNotice').textContent='MP3 guardado en este celular. Si falla, probaré el de GitHub.';return}

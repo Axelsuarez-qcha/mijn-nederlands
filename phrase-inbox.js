@@ -86,7 +86,7 @@ function exportPromptEnglish(){
  const parts=[
  'I am building new Language Islands for my personal Dutch learning app, Mijn Nederlands. These phrases were collected in Spanish, English, or a mixture of languages.',
  'INSTRUCTIONS FOR CHATGPT:',
- '1. Translate each phrase into natural everyday Dutch as spoken in the Netherlands, preserving the original meaning and context.',
+ '1. Translate each phrase into natural everyday Dutch as spoken in the Netherlands, preserving the original meaning and context. Always give finalized Island titles in Dutch.',
  '2. Respect my proposed Island groups. If a group has fewer than ten phrases, suggest useful additions and clearly distinguish your suggestions from my original phrases.',
  '3. UNGROUPED PHRASES have not been assigned to an Island yet. Suggest groupings but ask for my confirmation before assigning them.',
  '4. Prioritize blocks of ten phrases for audio practice with repetition and pauses. If an Island contains more than ten phrases, suggest dividing it into blocks.',
@@ -115,7 +115,7 @@ function exportPrompt(){
  const parts=[
  'Estoy construyendo nuevas Language Islands para mi aplicación personal Mijn Nederlands. A continuación te paso frases que escribí en español, inglés o una mezcla de idiomas.',
  'INSTRUCCIONES PARA CHATGPT:',
- '1. Traduce cada frase al neerlandés natural de Países Bajos, apropiado para situaciones cotidianas. Mantené su intención y contexto.',
+ '1. Traduce cada frase al neerlandés natural de Países Bajos, apropiado para situaciones cotidianas. Mantené su intención y contexto. Los títulos definitivos de las islas deben estar siempre en neerlandés.',
  '2. Respeta las categorías/islas que definí. Los grupos con menos de diez frases pueden completarse con propuestas útiles, distinguiendo claramente las frases nuevas sugeridas de las que envié.',
  '3. Las FRASES SUELTAS todavía no tienen isla: sugerí cómo agruparlas, sin asignarlas definitivamente sin mi confirmación.',
  '4. Priorizá bloques de 10 frases por isla para practicarlas con voz, repeticiones y pausas. Si una isla tiene más de diez, proponé dividirla en bloques.',

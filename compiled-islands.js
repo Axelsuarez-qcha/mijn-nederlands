@@ -2,13 +2,15 @@
 'use strict';
 // Continuous audio compilation only supports Islands with verified hosted audio.
 // Imported Islands remain available in single-Island TTS/MP3 practice.
-const catalog=(window.mijnIslandPhrases||[]).filter(x=>/^i00[1-6]$/.test(x.id));
+const dentalId=window.mijnDentalIslandId||'i007';
+const catalog=(window.mijnIslandPhrases||[]).filter(x=>/^i00[1-6]$/.test(x.id)||x.id===dentalId);
+const available=new Set(catalog.filter(x=>x.id!==dentalId).map(x=>x.id));
 const section=document.getElementById('islas');
 if(!section||!catalog.length)return;
 const PREF='mijn_nederlands_compiled_prefs_v1';
 const FEEDBACK='mijn_nederlands_feedback_v1';
-const DUR={i001:125.832,i002:150.36,i003:122.568,i004:150,i005:160,i006:150};
-const FILES={i001:'./audio/normalized/i001.mp3',i002:'./audio/normalized/i002.mp3',i003:'./audio/normalized/i003.mp3',i004:"./Isla_004_Uit_eten_2_repeticiones_5s.mp3",i005:"./Isla_005_Mijn_weekend_2_repeticiones_5s.mp3",i006:"./Isla_006_Voetbal_Scheids_en_tegenstanders_2_repeticiones_5s.mp3"};
+const DUR={i001:125.832,i002:150.36,i003:122.568,i004:150,i005:160,i006:150,[dentalId]:143.6};
+const FILES={i001:'./audio/normalized/i001.mp3',i002:'./audio/normalized/i002.mp3',i003:'./audio/normalized/i003.mp3',i004:"./Isla_004_Uit_eten_2_repeticiones_5s.mp3",i005:"./Isla_005_Mijn_weekend_2_repeticiones_5s.mp3",i006:"./Isla_006_Voetbal_Scheids_en_tegenstanders_2_repeticiones_5s.mp3",[dentalId]:"./Dentista_Ruben_2_repeticiones_5s.mp3"};
 let prefs={mode:'smart',goal:15,selected:catalog.map(x=>x.id)};
 try{prefs={...prefs,...JSON.parse(localStorage.getItem(PREF)||'{}')}}catch{}
 let selected=new Set(prefs.selected);
@@ -43,7 +45,7 @@ function scores(){
  })
 }
 function makeQueue(){
- let candidates=scores();
+ let candidates=scores().filter(x=>available.has(x.id));
  if($('compileMode').value==='manual')candidates=candidates.filter(x=>selected.has(x.id));
  else{
   const open=candidates.filter(x=>!x.mastery||x.elapsed>=21);
@@ -66,9 +68,9 @@ function showChoices(){
  if(node.hidden)return;
  for(const island of catalog){
   const label=document.createElement('label');label.className='compile-check';
-  const ck=document.createElement('input');ck.type='checkbox';ck.checked=selected.has(island.id);
+  const ck=document.createElement('input');ck.type='checkbox';ck.checked=selected.has(island.id)&&available.has(island.id);ck.disabled=!available.has(island.id);
   ck.onchange=()=>{ck.checked?selected.add(island.id):selected.delete(island.id);persist();preview()};
-  const span=document.createElement('span');span.textContent=island.name;
+  const span=document.createElement('span');span.textContent=island.name+(available.has(island.id)?'':' · MP3 pendiente');
   label.append(ck,span);node.appendChild(label)
  }
 }
@@ -85,7 +87,7 @@ async function compile(){
  $('compileStatus').textContent='Preparando un solo audio…';
  try{
   const unique=[...new Set(queue.map(x=>x.id))],files={};
-  const mixed=unique.some(id=>['i004','i005','i006'].includes(id));
+  const mixed=unique.some(id=>['i004','i005','i006',dentalId].includes(id));
   let ctx=null;
   try {
    if(mixed)ctx=new OfflineAudioContext(1,1,24000);
@@ -141,9 +143,9 @@ audio.addEventListener('ended',()=>{
 });
 audio.addEventListener('error',()=>{if(audio.getAttribute('src'))$('compileStatus').textContent='El audio generado no pudo reproducirse. Probá prepararlo nuevamente.'});
 showChoices();preview();
-for(const id of ['i004','i005','i006']){
+for(const id of ['i004','i005','i006',dentalId]){
  const probe=new Audio();probe.preload='metadata';
- probe.onloadedmetadata=()=>{if(Number.isFinite(probe.duration)&&probe.duration>0){DUR[id]=probe.duration;if(!building&&!hasBuild)preview()}probe.removeAttribute('src');probe.load()};
+ probe.onloadedmetadata=()=>{if(Number.isFinite(probe.duration)&&probe.duration>0){DUR[id]=probe.duration;available.add(id);if(!building&&!hasBuild){showChoices();preview()}}probe.removeAttribute('src');probe.load()};
  probe.src=FILES[id];
 }
 // Keep individual phrase practice accessible without duplicating long-form players.
