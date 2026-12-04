@@ -79,6 +79,7 @@ async function upload(force=false){
 
  // Immutable device snapshots: only explicit approval changes local history.
  const deviceKey='mn_sync_device_v2', baseKey='mn_sync_base_v2';
+ const baseline=()=>{try{return JSON.parse(localStorage.getItem(baseKey)||'null')}catch{return null}};
  let syncing=false, preview=null;
  const syncPanel=document.createElement('div');
  syncPanel.innerHTML='<h3>Sincronización entre dispositivos (prueba)</h3><p class="mini muted">Conectá la misma cuenta en ambos dispositivos. Guardá una copia desde cada uno antes de revisar la fusión. No se aplican cambios automáticamente.</p><div class="actions"><button type="button" class="btn" id="mnSyncReview">Revisar sincronización</button><button type="button" class="btn secondary" id="mnSyncApply" disabled>Aplicar y recargar</button></div><p class="mini muted" id="mnSyncStatus" role="status"></p><div id="mnSyncConflicts"></div>';
@@ -118,15 +119,16 @@ async function upload(force=false){
    let merged=local,conflicts=[];
    // Without per-device common ancestors, unequal values must be reviewed, never guessed.
    for(const item of remote.filter(x=>x.device!==id)){
-    const result=engine.merge(merged,engine.validate(item.data));
+    const prior=baseline();
+    const result=engine.merge(merged,engine.validate(item.data),prior&&prior.folder===f?engine.validate(prior.data):undefined);
     merged=result.data;conflicts.push(...result.conflicts)
    }
    if(canonical(readAll())!==canonical(raw))throw Error('Los datos cambiaron durante la revisión. Repetí la revisión.');
-   preview={raw,merged,conflicts,f};
+   preview={raw,merged,conflicts,f,remoteFingerprint:JSON.stringify(remote.map(x=>[x.device,canonical(x.data)]).filter(x=>x[0]!==id).sort())};
    const c=merged.mijn_nederlands_v1;
    syncMsg.textContent='Dispositivos encontrados: '+(remote.filter(x=>x.device!==id).length+1)+' · Prácticas propuestas: '+c.entries.length+' · Conflictos: '+conflicts.length;
    if(conflicts.length){const p=document.createElement('p');p.textContent='Hay diferencias que requieren revisión. No se aplicarán datos. Exportá las copias completas para resolverlas.';conflictsBox.append(p);for(const conflict of conflicts.slice(0,30)){const d=document.createElement('details'),s=document.createElement('summary'),pre=document.createElement('pre');s.textContent=conflict.path.join(' / ');pre.style.whiteSpace='pre-wrap';pre.textContent='Local: '+JSON.stringify(conflict.local)+'\nOtro dispositivo: '+JSON.stringify(conflict.remote);d.append(s,pre);conflictsBox.append(d)}}
-   if(!conflicts.length&&canonical(raw)===canonical(engine.encode(merged))){preview=null;syncMsg.textContent+=' · No hay cambios que aplicar.'}
+   if(!conflicts.length&&canonical(raw)===canonical(engine.encode(merged))){localStorage.setItem(baseKey,JSON.stringify({folder:f,data:engine.encode(merged)}));preview=null;syncMsg.textContent+=' · No hay cambios que aplicar.'}
   }catch(e){preview=null;syncMsg.textContent='Revisión detenida: '+e.message}
   finally{setBusy(false)}
  }
@@ -137,18 +139,23 @@ async function upload(force=false){
   try{
    if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales detectados. Revisá nuevamente.');
    const payload=engine.encode(p.merged);engine.validate(payload);
+   const fresh=await listSnapshots(p.f),fingerprint=JSON.stringify(fresh.map(x=>[x.device,canonical(x.data)]).filter(x=>x[0]!==device()).sort());
+   if(fingerprint!==p.remoteFingerprint)throw Error('Otro dispositivo cambió los datos. Revisá nuevamente.');
    await publishSnapshot(p.f,p.raw);
    if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales durante el respaldo.');
    // Full local recovery file is stored before mutation; never remove existing keys.
    const before=readAll(),recovery='mn_sync_recovery_v2';
    localStorage.setItem(recovery,JSON.stringify(before));
-   try{for(const [k,v] of Object.entries(payload))localStorage.setItem(k,v)}
+   try{for(const [k,v] of Object.entries(payload))localStorage.setItem(k,v);localStorage.setItem(baseKey,JSON.stringify({folder:p.f,data:payload}));}
    catch(e){for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);for(const k of Object.keys(payload))if(!Object.hasOwn(before,k))localStorage.removeItem(k);throw e}
    location.reload();
   }catch(e){preview=null;syncMsg.textContent='Aplicación detenida: '+e.message;setBusy(false)}
  }
  review.onclick=reviewSync;apply.onclick=applySync;
- window.addEventListener('online',()=>{syncMsg.textContent='Conexión recuperada. Revisá la sincronización cuando termines de estudiar.'});
+ const autoReview=()=>{if(token&&Date.now()<expiration-60000&&baseline()&&!syncing&&!uploading&&document.visibilityState==='visible'&&!preview)reviewSync()};
+ setInterval(autoReview,180000);
+ window.addEventListener('focus',autoReview);
+ window.addEventListener('online',()=>{syncMsg.textContent='Conexión recuperada. Revisá la sincronización cuando termines de estudiar.';autoReview()});
 
 function loadGIS(){return new Promise((resolve,reject)=>{
  if(window.google?.accounts?.oauth2){resolve();return}
