@@ -37,12 +37,16 @@ async function api(url,options={}){
  const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+token,...options.headers}});
  const raw=await response.text();
  let body={};try{body=raw?JSON.parse(raw):{}}catch{body={message:raw.slice(0,200)}}
- if(!response.ok){if(response.status===401){token='';expiration=0;update()}throw Error(body.error?.message||body.message||'Google Drive HTTP '+response.status)}
+ if(!response.ok){if(response.status===401){token='';expiration=0;update()}throw Object.assign(Error(body.error?.message||body.message||'Google Drive HTTP '+response.status),{status:response.status})}
  return body;
 }
 async function folder(){
  let id=localStorage.getItem(FOLDER);
- if(id){try{await api(ROOT+'/'+encodeURIComponent(id)+'?fields=id,trashed');return id}catch{localStorage.removeItem(FOLDER)}}
+ if(id){
+  try{const item=await api(ROOT+'/'+encodeURIComponent(id)+'?fields=id,trashed');if(item.id===id&&!item.trashed)return id}
+  catch(error){if(error.status!==404)throw error}
+  localStorage.removeItem(FOLDER);
+ }
  const q=encodeURIComponent("name = 'Backup Mijn Nederlands (App)' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
  const found=await api(ROOT+'?q='+q+'&fields=files(id,name),nextPageToken&pageSize=100');
  id=found.files?.[0]?.id;
@@ -51,7 +55,7 @@ async function folder(){
  localStorage.setItem(FOLDER,id);return id;
 }
 async function upload(force=false){
- if(uploading)return;
+ if(uploading||window.mijnSyncRecoveryFailed)return;
  if(!token||Date.now()>=expiration-60000){state.textContent='Conectá nuevamente tu cuenta para continuar con los respaldos.';update();return}
  const data=readAll(),sig=signature(data);
  if(!force&&sig===localStorage.getItem(SIGN))return;
@@ -76,17 +80,21 @@ async function upload(force=false){
  }catch(e){sessionFailed=true;state.textContent='No se pudo enviar el respaldo: '+e.message}
  finally{uploading=false;update()}
 }
+
+const authorized=()=>!!token&&Date.now()<expiration-60000;
+const sync=window.setupDriveSync?.({host,api,folder,readAll,authorized,busy:()=>uploading});
+
 function loadGIS(){return new Promise((resolve,reject)=>{
  if(window.google?.accounts?.oauth2){resolve();return}
  const existing=document.getElementById('mnGoogleIdentityScript');
  if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(Error('No se pudo cargar Google Identity Services')),{once:true});return}
- const script=document.createElement('script');script.id='mnGoogleIdentityScript';script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar Google Identity Services'));document.head.appendChild(script)
+ const script=document.createElement('script');script.id='mnGoogleIdentityScript';script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('No se pudo cargar Google Identity Services'))};document.head.appendChild(script)
 })}
 $('driveSaveClient').onclick=()=>{
  const id=$('driveClientId').value.trim();
  if(!/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(id)){state.textContent='Pegá un OAuth Client ID válido de Google Cloud.';return}
- if(id!==localStorage.getItem(CONFIG)){token='';expiration=0;localStorage.removeItem(FOLDER);localStorage.removeItem(SIGN)}
- localStorage.setItem(CONFIG,id);state.textContent='Configuración guardada. Ahora podés conectar tu cuenta.';update()
+ if(id!==localStorage.getItem(CONFIG)){token='';expiration=0;localStorage.removeItem(FOLDER);localStorage.removeItem(SIGN);sync?.connected()}
+ localStorage.setItem(CONFIG,id);state.textContent='Configuración guardada. Ahora podés conectar tu cuenta.';update();loadGIS().catch(()=>{})
 };
 $('driveConnect').onclick=async()=>{
  if(connecting)return;
@@ -98,11 +106,12 @@ $('driveConnect').onclick=async()=>{
   await loadGIS();
   const client=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:SCOPE,callback:res=>{
     connecting=false;
+    if(clientId!==localStorage.getItem(CONFIG))return;
     if(res.error||!res.access_token){state.textContent='Google no autorizó la conexión: '+(res.error||'sin token');return}
     token=res.access_token;expiration=Date.now()+(Number(res.expires_in)||3600)*1000;
-    state.textContent='Google Drive conectado. Preparando primera copia…';update();upload(false)
+    state.textContent='Google Drive conectado. Preparando primera copia…';update();sync?.connected();upload(false)
   },error_callback:err=>{connecting=false;state.textContent='No se completó el inicio de sesión: '+(err.type||'error de Google')}});
-  client.requestAccessToken({prompt:'consent'});
+  client.requestAccessToken({prompt:''});
  }catch(e){connecting=false;state.textContent='No se pudo conectar: '+e.message}
 };
 $('driveSync').onclick=()=>upload(true);
@@ -113,4 +122,5 @@ setInterval(()=>{
  runAfter=Date.now();upload(false)
 },30000);
 update();
+if(localStorage.getItem(CONFIG))loadGIS().catch(()=>{});
 })();

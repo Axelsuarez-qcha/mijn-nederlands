@@ -27,15 +27,15 @@ function openDB(){return new Promise((resolve,reject)=>{
 function tx(mode,act){return new Promise((resolve,reject)=>{
  const t=db.transaction(STORE,mode),store=t.objectStore(STORE);let output;
  try{output=act(store)}catch(e){reject(e);return}
- t.oncomplete=()=>resolve(output);t.onerror=()=>reject(t.error)
+ t.oncomplete=()=>resolve(output);t.onabort=t.onerror=()=>reject(t.error||Error('La escritura del respaldo se interrumpió.'))
 })}
 function list(){return new Promise((resolve,reject)=>{
  const t=db.transaction(STORE,'readonly'),request=t.objectStore(STORE).getAll();
  request.onsuccess=()=>resolve(request.result.sort((a,b)=>b.created-a.created));
  request.onerror=()=>reject(request.error)
 })}
-function snapshot(force=false){
- queue=queue.then(async()=>{
+function snapshot(force=false,strict=false){
+ const result=queue.then(async()=>{
   const keys=readAll(),serialized=JSON.stringify(keys);
   if(!force&&serialized===lastSerialized)return;
   if(!Object.keys(keys).length)return;
@@ -52,8 +52,10 @@ function snapshot(force=false){
   });
   lastSerialized=serialized;
   $('safetyLast').textContent='Última copia local: '+new Date(created).toLocaleString('es-AR');
- }).catch(e=>{status.textContent='Respaldo automático no disponible: '+e.message});
- return queue;
+  return true;
+ });
+ queue=result.catch(e=>{status.textContent='Respaldo automático no disponible: '+e.message});
+ return strict?result:queue;
 }
 function download(name,data){
  const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');
@@ -109,7 +111,9 @@ $('safetyRecover').onclick=async()=>{
   if(confirm('¿Recuperar la copia del '+new Date(item.created).toLocaleString('es-AR')+'? Se guardará una copia de la versión actual.'))await restore(item.keys);
  }catch(e){status.textContent='No pude recuperar: '+e.message}
 };
-window.MijnDataSafety={snapshot};
+window.MijnDataSafety={snapshot, async requireSnapshot(){
+ if(!await snapshot(true,true)&&Object.keys(readAll()).length)throw Error('No se pudo verificar el respaldo local.');
+}};
 setTimeout(()=>snapshot().then(refresh),500);
 setInterval(()=>snapshot(),5000);
 window.addEventListener('pagehide',()=>{snapshot()});
