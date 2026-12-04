@@ -106,7 +106,7 @@ async def main():
         html=homepage.read_text(encoding="utf-8")
         import hashlib
         version=hashlib.sha256(CATALOG.read_bytes()).hexdigest()[:12]
-        updated=re.sub(r'generated-islands\\.js\\?v=[a-zA-Z0-9]+',"generated-islands.js?v="+version,html)
+        updated=re.sub(r'generated-islands[.]js[?]v=[a-zA-Z0-9]+',"generated-islands.js?v="+version,html)
         if updated!=html:homepage.write_text(updated,encoding="utf-8")
     print("Catalog updated:",len(islands),"islands",flush=True)
 
