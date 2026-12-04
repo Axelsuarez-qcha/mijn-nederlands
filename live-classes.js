@@ -79,7 +79,6 @@ $('liveRecordSelect').onchange=loadSelected;
 $('liveLog').onclick=()=>{
  const mins=Number($('liveDuration').value);
  if(!Number.isInteger(mins)||mins<1||mins>240){$('liveLogStatus').textContent='Ingresá una duración entre 1 y 240 minutos.';return}
- if(!confirm('¿Confirmás que terminaste una clase Live de '+mins+' minutos?'))return;
  const result=window.recordLiveClass?.(mins);
  $('liveLogStatus').textContent=result?.ok?'Sesión de '+mins+' minutos registrada correctamente.':'No se pudo registrar: '+(result?.reason||'Error desconocido');
  if(result?.ok){draw(false);$('liveRecordSelect').value=result.id;loadSelected()}
