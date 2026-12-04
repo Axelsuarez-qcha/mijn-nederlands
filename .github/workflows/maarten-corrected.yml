@@ -2,7 +2,7 @@ name: Regenerate Maarten faster MP3s
 on:
   push:
     branches: [audio/maarten-faster-three-islands]
-    paths: [.github/workflows/maarten-corrected.yml]
+    paths: [.github/workflows/maarten-corrected.yml, tools/maarten_generate.py]
   workflow_dispatch:
 permissions:
   contents: write
