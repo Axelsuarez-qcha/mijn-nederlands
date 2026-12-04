@@ -1,38 +1,24 @@
-# Mijn Nederlands — safe synchronization review
+# Sincronización de Mijn Nederlands
 
-Status: **NOT SAFE TO DEPLOY**. This branch is experimental. Do not merge until the scenarios below pass.
+## Primera revisión
 
-## Current implementation reviewed (2026-12-04)
-- Main app data lives in browser localStorage under `mijn_nederlands_*` keys.
-- `data-safety.js` saves local IndexedDB snapshots; full JSON export/import is separate.
-- `drive-backup.js` in main provides append-only Drive backups while authorized, **not device synchronization**.
-- This branch adds an event-based sync draft but it is not yet a safe merger.
+1. Abrí el sitio publicado en el navegador habitual de cada dispositivo. Conservá el JSON completo de cada uno por separado.
+2. En **Ajustes → Respaldo en Google Drive**, conectá la misma cuenta y usá el mismo Client ID en ambos. Elegí **Revisar sincronización** y luego **Confirmar sincronización** en el primer dispositivo.
+3. Repetí desde el segundo dispositivo. Revisá las prácticas y los minutos propuestos. Expandí cada diferencia para ver los valores completos y elegir qué versión usar.
+4. Confirmá cuando hayas terminado la práctica en curso. El navegador guarda un respaldo local y se recarga si aplica datos. Volvé al primer dispositivo, revisá el resultado y confirmá para recibir la fusión.
 
-## Blocking issues
-1. The initial snapshots from different devices use time=0; last-writer tie-breaking can silently replace shared settings, and array items without IDs are represented as atomic values.
-2. The `flatten()/inflate()` implementation mishandles object and array marker paths. It needs round-trip tests with actual fixtures before any data is applied.
-3. The global feedback key is a plain string, but the code treats it as an object; this can change its type on restore.
-4. Unknown `mijn_nederlands_*` keys are excluded from synchronization; avoid any destructive or partial restore.
-5. The restore path removes keys absent from the computed remote snapshot; fail closed instead of deleting user data.
-6. Initial sync publishes local changes before reading remote state, without requiring approval or comparing backups.
-7. Auto-sync should never apply a remote state without a verified backup and user-visible conflict review. A failed Drive upload must halt application.
-8. Retry of an already-uploaded pending event may duplicate event files. Use stable IDs and idempotent remote file handling.
-9. OAuth token is short-lived and kept in memory; reopening the app is not guaranteed to sync automatically.
-10. Timestamp arbitration alone does not ensure semantic merges for counters, study entries, live reschedules, dictionary edits and deletions.
+Si un dispositivo ya perdió sus datos, recuperá primero su copia completa desde Ajustes o usá la recuperación explícita desde Drive para un navegador nuevo.
 
-## Required acceptance tests
-- Full export of phone and desktop data before the first merge; validate both schemas.
-- Two devices with distinct study entries and Live records: all IDs and minutes remain.
-- Concurrent offline edits to different entries: both edits survive.
-- Concurrent edits to the same entry: report conflict; never silently overwrite.
-- Changed class schedule on one device and new class on the other: preserve both.
-- Dictionary and phrase inbox additions from both devices: preserve all unique IDs.
-- Missing property vs explicit deletion: no inadvertent deletion.
-- Round-trip import/export of every known `mijn_nederlands_*` key, including text feedback.
-- Interrupted upload/retry, expired authorization, no connection, unexpected remote JSON: never corrupt local state.
-- Fresh install/new device: load only after explicit recovery approval, with a local snapshot.
-- Reject empty or anomalously smaller histories unless user explicitly confirms an intentional deletion.
-- Only publish once automated tests and real browser two-device tests pass.
+## Uso diario
 
-## Deployment policy
-Keep `main` unchanged. Stage code in this branch and open a draft PR for review. Do not auto-merge or trigger a production rollout. Existing backups must remain untouched.
+- La app guarda localmente sin conexión. Después de una visita online, el service worker guarda la interfaz para poder reabrirla offline. Los audios que requieren red conservan ese requisito.
+- Con una autorización vigente, la app comprueba Drive al recuperar la conexión, al volver a la pestaña y periódicamente. Envía automáticamente los cambios locales compatibles. Si el resultado cambia lo guardado en el dispositivo, muestra una revisión para confirmar cuando sea posible recargar. Los conflictos y la eliminación de registros de práctica también requieren confirmación.
+- Si Google pide volver a conectar, tocá **Conectar Google Drive**. El navegador mantiene el token en memoria durante esa sesión.
+- Conservá los archivos de sincronización de Drive. Si falta un archivo del historial, la app detiene la fusión hasta que vuelva a estar disponible.
+- Usá **Pausar este dispositivo** para suspender la sincronización automática. Podés seguir haciendo respaldos y reanudar con **Revisar sincronización**.
+
+## Implementación y pruebas
+
+Las versiones nuevas de Drive son inmutables y guardan sus antecesores. La app valida el contenido antes de usarlo, fusiona registros por ID y conserva cambios independientes. Los registros con IDs distintos se preservan como prácticas distintas. Ante conflictos, las dos versiones quedan en Drive y se puede elegir campo por campo. Una restauración local interrumpida se revierte al iniciar la app. Los respaldos anteriores, los archivos de la rama experimental y las claves de recuperación local siguen disponibles sin alteraciones de la sincronización.
+
+Ejecutar `node tests/sync-merge.test.js` y `python tests/drive-sync.browser.py` con Chromium de Playwright instalado. Las pruebas de navegador simulan OAuth y la API de Drive en perfiles separados, incluido un perfil móvil. Antes de activar en producción, verificar autorización, primera fusión y reconexión contra una cuenta real de Drive con dos navegadores y datos de prueba. Los respaldos personales permanecen en Drive y en sus dispositivos.

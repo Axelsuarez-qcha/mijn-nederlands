@@ -37,12 +37,16 @@ async function api(url,options={}){
  const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+token,...options.headers}});
  const raw=await response.text();
  let body={};try{body=raw?JSON.parse(raw):{}}catch{body={message:raw.slice(0,200)}}
- if(!response.ok){if(response.status===401){token='';expiration=0;update()}throw Error(body.error?.message||body.message||'Google Drive HTTP '+response.status)}
+ if(!response.ok){if(response.status===401){token='';expiration=0;update()}throw Object.assign(Error(body.error?.message||body.message||'Google Drive HTTP '+response.status),{status:response.status})}
  return body;
 }
 async function folder(){
  let id=localStorage.getItem(FOLDER);
- if(id){try{await api(ROOT+'/'+encodeURIComponent(id)+'?fields=id,trashed');return id}catch{localStorage.removeItem(FOLDER)}}
+ if(id){
+  try{const item=await api(ROOT+'/'+encodeURIComponent(id)+'?fields=id,trashed');if(item.id===id&&!item.trashed)return id}
+  catch(error){if(error.status!==404)throw error}
+  localStorage.removeItem(FOLDER);
+ }
  const q=encodeURIComponent("name = 'Backup Mijn Nederlands (App)' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
  const found=await api(ROOT+'?q='+q+'&fields=files(id,name),nextPageToken&pageSize=100');
  id=found.files?.[0]?.id;
@@ -51,7 +55,7 @@ async function folder(){
  localStorage.setItem(FOLDER,id);return id;
 }
 async function upload(force=false){
- if(uploading)return;
+ if(uploading||window.mijnSyncRecoveryFailed)return;
  if(!token||Date.now()>=expiration-60000){state.textContent='Conectá nuevamente tu cuenta para continuar con los respaldos.';update();return}
  const data=readAll(),sig=signature(data);
  if(!force&&sig===localStorage.getItem(SIGN))return;
@@ -77,100 +81,20 @@ async function upload(force=false){
  finally{uploading=false;update()}
 }
 
- // Immutable device snapshots: only explicit approval changes local history.
- const deviceKey='mn_sync_device_v2', baseKey='mn_sync_base_v2';
- const baseline=()=>{try{return JSON.parse(localStorage.getItem(baseKey)||'null')}catch{return null}};
- let syncing=false, preview=null, lastPublished='';
- const syncPanel=document.createElement('div');
- syncPanel.innerHTML='<h3>Sincronización entre dispositivos (prueba)</h3><p class="mini muted">Conectá la misma cuenta en ambos dispositivos. Guardá una copia desde cada uno antes de revisar la fusión. No se aplican cambios automáticamente.</p><div class="actions"><button type="button" class="btn" id="mnSyncReview">Revisar sincronización</button><button type="button" class="btn secondary" id="mnSyncApply" disabled>Aplicar y recargar</button></div><p class="mini muted" id="mnSyncStatus" role="status"></p><div id="mnSyncConflicts"></div>';
- host.append(syncPanel);
- const syncMsg=$('mnSyncStatus'), review=$('mnSyncReview'), apply=$('mnSyncApply'), conflictsBox=$('mnSyncConflicts');
- const engine=window.MijnSyncMerge;
- const device=()=>{let id=localStorage.getItem(deviceKey);if(!id){id=crypto.randomUUID();localStorage.setItem(deviceKey,id)}return id};
- function canonical(raw){return JSON.stringify(engine.encode(engine.validate(raw)))}
- async function listSnapshots(f){
-  const q=encodeURIComponent("'"+f+"' in parents and trashed = false and name contains 'mn-sync-v2-'");
-  let page='',files=[];
-  do{const result=await api(ROOT+'?q='+q+'&fields=nextPageToken,files(id,name,createdTime)&pageSize=100'+(page?'&pageToken='+encodeURIComponent(page):''));files.push(...(result.files||[]));page=result.nextPageToken||''}while(page);
-  const latest=new Map();
-  for(const file of files){const match=/^mn-sync-v2-([0-9a-f-]{36})-/.exec(file.name);if(!match)continue;const old=latest.get(match[1]);if(!old||file.createdTime>old.createdTime||(file.createdTime===old.createdTime&&file.id>old.id))latest.set(match[1],file)}
-  const out=[];
-  for(const [id,file] of latest){const value=await api(ROOT+'/'+encodeURIComponent(file.id)+'?alt=media');if(value.format!=='mn-sync-v2'||value.device!==id)throw Error('Copia de sincronización inválida');engine.validate(value.data);out.push(value)}
-  return out;
- }
- async function publishSnapshot(f,raw){
-  const id=device(),data=engine.encode(engine.validate(raw));
-  const meta={name:'mn-sync-v2-'+id+'-'+crypto.randomUUID()+'.json',mimeType:'application/json',parents:[f]};
-  const boundary='mn'+crypto.randomUUID(),payload={format:'mn-sync-v2',device:id,data};
-  const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(meta),'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(payload),'\r\n--'+boundary+'--\r\n']);
-  const result=await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
-  if(!result.id)throw Error('Drive no confirmó la copia');
- }
- function setBusy(v){syncing=v;review.disabled=v;apply.disabled=v||!preview||preview.conflicts.length>0}
- async function reviewSync(){
-  if(syncing||uploading)return;
-  preview=null;conflictsBox.replaceChildren();setBusy(true);
-  try{
-   if(!engine)throw Error('Motor de fusión no disponible. Actualizá la app.');
-   requireToken();
-   const raw=readAll(),local=engine.validate(raw),f=await folder(),remote=await listSnapshots(f),id=device();
-   // Save immutable local snapshot before proposing any merge.
-   const stamp=f+'|'+canonical(raw);
-   if(stamp!==lastPublished){await publishSnapshot(f,raw);lastPublished=stamp;}
-   let merged=local,conflicts=[];
-   // Without per-device common ancestors, unequal values must be reviewed, never guessed.
-   for(const item of remote.filter(x=>x.device!==id)){
-    // Independent snapshots have no proven common ancestor: never infer one.
-    const result=engine.merge(merged,engine.validate(item.data));
-    merged=result.data;conflicts.push(...result.conflicts)
-   }
-   if(canonical(readAll())!==canonical(raw))throw Error('Los datos cambiaron durante la revisión. Repetí la revisión.');
-   preview={raw,merged,conflicts,f,remoteFingerprint:JSON.stringify(remote.map(x=>[x.device,canonical(x.data)]).filter(x=>x[0]!==id).sort())};
-   const c=merged.mijn_nederlands_v1;
-   syncMsg.textContent='Dispositivos encontrados: '+(remote.filter(x=>x.device!==id).length+1)+' · Prácticas propuestas: '+c.entries.length+' · Conflictos: '+conflicts.length;
-   if(conflicts.length){const p=document.createElement('p');p.textContent='Hay diferencias que requieren revisión. No se aplicarán datos. Exportá las copias completas para resolverlas.';conflictsBox.append(p);for(const conflict of conflicts.slice(0,30)){const d=document.createElement('details'),s=document.createElement('summary'),pre=document.createElement('pre');s.textContent=conflict.path.join(' / ');pre.style.whiteSpace='pre-wrap';pre.textContent='Local: '+JSON.stringify(conflict.local)+'\nOtro dispositivo: '+JSON.stringify(conflict.remote);d.append(s,pre);conflictsBox.append(d)}}
-   if(!conflicts.length&&canonical(raw)===canonical(engine.encode(merged))){localStorage.setItem(baseKey,JSON.stringify({folder:f,data:engine.encode(merged)}));preview=null;syncMsg.textContent+=' · No hay cambios que aplicar.'}
-  }catch(e){preview=null;syncMsg.textContent='Revisión detenida: '+e.message}
-  finally{setBusy(false)}
- }
- async function applySync(){
-  if(syncing||uploading||!preview||preview.conflicts.length)return;
-  if(!confirm('Guardaremos un respaldo y recargaremos la aplicación. Cerrá cualquier práctica en curso antes de continuar.'))return;
-  const p=preview;setBusy(true);
-  try{
-   if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales detectados. Revisá nuevamente.');
-   const payload=engine.encode(p.merged);engine.validate(payload);
-   const fresh=await listSnapshots(p.f),fingerprint=JSON.stringify(fresh.map(x=>[x.device,canonical(x.data)]).filter(x=>x[0]!==device()).sort());
-   if(fingerprint!==p.remoteFingerprint)throw Error('Otro dispositivo cambió los datos. Revisá nuevamente.');
-   await publishSnapshot(p.f,p.raw);
-   if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales durante el respaldo.');
-   // Full local recovery file is stored before mutation; never remove existing keys.
-   const before=readAll(),recovery='mn_sync_recovery_v2';
-   if(window.MijnDataSafety)await window.MijnDataSafety.snapshot(true);
-   if(canonical(readAll())!==canonical(p.raw))throw Error('Cambios locales durante el respaldo.');
-   localStorage.setItem(recovery,JSON.stringify(before));
-   try{for(const [k,v] of Object.entries(payload))localStorage.setItem(k,v);localStorage.setItem(baseKey,JSON.stringify({folder:p.f,data:payload}));}
-   catch(e){for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);for(const k of Object.keys(payload))if(!Object.hasOwn(before,k))localStorage.removeItem(k);throw e}
-   location.reload();
-  }catch(e){preview=null;syncMsg.textContent='Aplicación detenida: '+e.message;setBusy(false)}
- }
- review.onclick=reviewSync;apply.onclick=applySync;
- const autoReview=()=>{if(token&&Date.now()<expiration-60000&&baseline()&&!syncing&&!uploading&&document.visibilityState==='visible'&&!preview)reviewSync()};
- setInterval(autoReview,180000);
- window.addEventListener('focus',autoReview);
- window.addEventListener('online',()=>{syncMsg.textContent='Conexión recuperada. Revisá la sincronización cuando termines de estudiar.';autoReview()});
+const authorized=()=>!!token&&Date.now()<expiration-60000;
+const sync=window.setupDriveSync?.({host,api,folder,readAll,authorized,busy:()=>uploading});
 
 function loadGIS(){return new Promise((resolve,reject)=>{
  if(window.google?.accounts?.oauth2){resolve();return}
  const existing=document.getElementById('mnGoogleIdentityScript');
  if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(Error('No se pudo cargar Google Identity Services')),{once:true});return}
- const script=document.createElement('script');script.id='mnGoogleIdentityScript';script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>reject(Error('No se pudo cargar Google Identity Services'));document.head.appendChild(script)
+ const script=document.createElement('script');script.id='mnGoogleIdentityScript';script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('No se pudo cargar Google Identity Services'))};document.head.appendChild(script)
 })}
 $('driveSaveClient').onclick=()=>{
  const id=$('driveClientId').value.trim();
  if(!/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(id)){state.textContent='Pegá un OAuth Client ID válido de Google Cloud.';return}
- if(id!==localStorage.getItem(CONFIG)){token='';expiration=0;preview=null;lastPublished='';setBusy(false);localStorage.removeItem(baseKey);localStorage.removeItem(FOLDER);localStorage.removeItem(SIGN)}
- localStorage.setItem(CONFIG,id);state.textContent='Configuración guardada. Ahora podés conectar tu cuenta.';update()
+ if(id!==localStorage.getItem(CONFIG)){token='';expiration=0;localStorage.removeItem(FOLDER);localStorage.removeItem(SIGN);sync?.connected()}
+ localStorage.setItem(CONFIG,id);state.textContent='Configuración guardada. Ahora podés conectar tu cuenta.';update();loadGIS().catch(()=>{})
 };
 $('driveConnect').onclick=async()=>{
  if(connecting)return;
@@ -182,11 +106,12 @@ $('driveConnect').onclick=async()=>{
   await loadGIS();
   const client=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:SCOPE,callback:res=>{
     connecting=false;
+    if(clientId!==localStorage.getItem(CONFIG))return;
     if(res.error||!res.access_token){state.textContent='Google no autorizó la conexión: '+(res.error||'sin token');return}
     token=res.access_token;expiration=Date.now()+(Number(res.expires_in)||3600)*1000;
-    state.textContent='Google Drive conectado. Preparando primera copia…';update();upload(false)
+    state.textContent='Google Drive conectado. Preparando primera copia…';update();sync?.connected();upload(false)
   },error_callback:err=>{connecting=false;state.textContent='No se completó el inicio de sesión: '+(err.type||'error de Google')}});
-  client.requestAccessToken({prompt:'consent'});
+  client.requestAccessToken({prompt:''});
  }catch(e){connecting=false;state.textContent='No se pudo conectar: '+e.message}
 };
 $('driveSync').onclick=()=>upload(true);
@@ -197,4 +122,5 @@ setInterval(()=>{
  runAfter=Date.now();upload(false)
 },30000);
 update();
+if(localStorage.getItem(CONFIG))loadGIS().catch(()=>{});
 })();
