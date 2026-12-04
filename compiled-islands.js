@@ -2,13 +2,15 @@
 'use strict';
 // Continuous audio compilation only supports Islands with verified hosted audio.
 // Imported Islands remain available in single-Island TTS/MP3 practice.
-const catalog=(window.mijnIslandPhrases||[]).filter(x=>/^i00[1-6]$/.test(x.id));
+const catalog=(window.mijnIslandPhrases||[]).filter(x=>/^i00[1-6]$/.test(x.id)||/^gen-[a-z0-9-]{3,48}$/.test(x.id));
 const section=document.getElementById('islas');
 if(!section||!catalog.length)return;
 const PREF='mijn_nederlands_compiled_prefs_v1';
 const FEEDBACK='mijn_nederlands_feedback_v1';
 const DUR={i001:125.832,i002:150.36,i003:122.568,i004:150,i005:160,i006:150};
 const FILES={i001:'./audio/normalized/i001.mp3',i002:'./audio/normalized/i002.mp3',i003:'./audio/normalized/i003.mp3',i004:"./Isla_004_Uit_eten_2_repeticiones_5s.mp3",i005:"./Isla_005_Mijn_weekend_2_repeticiones_5s.mp3",i006:"./Isla_006_Voetbal_Scheids_en_tegenstanders_2_repeticiones_5s.mp3"};
+for(const island of window.mijnGeneratedIslands||[]){if(/^gen-[a-z0-9-]{3,48}$/.test(island.id)&&typeof island.audio==='string'&&island.audio.startsWith('./audio/generated/')){FILES[island.id]=island.audio;DUR[island.id]=Number(island.duration)||150;}}
+
 let prefs={mode:'smart',goal:15,selected:catalog.map(x=>x.id)};
 try{prefs={...prefs,...JSON.parse(localStorage.getItem(PREF)||'{}')}}catch{}
 let selected=new Set(prefs.selected);
@@ -85,7 +87,7 @@ async function compile(){
  $('compileStatus').textContent='Preparando un solo audio…';
  try{
   const unique=[...new Set(queue.map(x=>x.id))],files={};
-  const mixed=unique.some(id=>['i004','i005','i006'].includes(id));
+  const mixed=unique.some(id=>!['i001','i002','i003'].includes(id));
   let ctx=null;
   try {
    if(mixed)ctx=new OfflineAudioContext(1,1,24000);
